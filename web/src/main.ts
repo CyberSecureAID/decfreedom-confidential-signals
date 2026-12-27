@@ -20,6 +20,7 @@ import { signalsAbi, tokenAbi, feedAbi } from './abi';
 import { encryptUint64s, publicDecryptWithProof, userDecrypt } from './fhe';
 import { t, lang, setLang } from './i18n';
 import { chartSVG, candlesFor, bindCharts, onChartData, hasMarket, fmtP } from './chart';
+import { startTour, endTour, tourActive } from './tour';
 
 // ------------------------------------------------------------------ config
 const CFG = deployments as {
@@ -412,6 +413,7 @@ function starter(m: Analyst | undefined) {
 
 function welcome() {
   return `<div class="wl-bg"><div class="wl">
+    <div class="wl-bar"><button class="xbtn" data-tutorial>${t('Tutorial')}</button><button class="xbtn" data-welcome-close aria-label="Close">✕</button></div>
     <img class="wl-logo" src="${BASE}logo.png" alt="DecFreedom" width="64" height="54">
     <h2>${t('Trading signals you can verify, that nobody can copy.')}</h2>
     <p>${t('An analyst publishes a signal with its entry, stop and target <b>encrypted</b>. Followers who pay can decrypt it. When it expires, the contract checks the result against the Chainlink price <b>on the encrypted data</b> and publishes only win or loss. Everything runs on BNB Smart Chain testnet with test money.')}</p>
@@ -421,7 +423,7 @@ function welcome() {
       <button class="wl-role" data-welcome="follower"><b>${t("I'm a follower")}</b><span>${t("Subscribe and decrypt an analyst's levels")}</span></button>
       <button class="wl-role" data-welcome="track"><b>${t('Just looking')}</b><span>${t('See the public track record')}</span></button>
     </div>
-    <p class="wl-foot">${t('Built by DecFreedom on the Zama Protocol · BNB Privacy Hackathon')} · <button class="linkbtn" data-lang="${lang === 'en' ? 'es' : 'en'}">${lang === 'en' ? 'Español' : 'English'}</button></p>
+    <p class="wl-foot">${t('Built by DecFreedom on the Zama Protocol · BNB Privacy Hackathon')} · <button class="linkbtn" data-lang="${lang === 'en' ? 'es' : 'en'}">${lang === 'en' ? t('Spanish') : t('English')}</button></p>
   </div></div>`;
 }
 
@@ -508,9 +510,37 @@ function analystCard(a: Analyst, ctx: 'track' | 'follow') {
   </article>`;
 }
 
+// ---- stats card (real on-chain outcomes only)
+function statsCard(a: Analyst) {
+  const mine = S.signals.filter((s) => same(s.analyst, a.address)).slice().sort((x, y) => x.publishedAt - y.publishedAt);
+  const settledSigs = mine.filter((s) => s.status === 2 && (s.result === 1 || s.result === 2));
+  let score = 0; const pts: [number, number][] = [[mine[0]?.publishedAt ?? Math.floor(Date.now() / 1000), 0]];
+  for (const s of settledSigs) { score += s.result === 1 ? 1 : -1; pts.push([s.expiresAt, score]); }
+  const open = mine.filter((s) => s.status === 0 && s.expiresAt * 1000 > Date.now());
+  const next = open.length ? Math.min(...open.map((s) => s.expiresAt)) : undefined;
+  const avgH = mine.length ? Math.round(mine.reduce((n, s) => n + (s.expiresAt - s.publishedAt), 0) / mine.length / 3600) : 0;
+  const last = mine.slice().reverse().find((s) => s.status === 2);
+  const W = 520, H = 120, L = 8, R = 34, T = 10, B = 18;
+  const xs = pts.map((p) => p[0]); const ys = pts.map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 1); const lo = Math.min(0, ...ys), hi = Math.max(1, ...ys);
+  const X = (x: number) => L + ((x - x0) / (x1 - x0)) * (W - L - R); const Y = (y: number) => T + (1 - (y - lo) / (hi - lo)) * (H - T - B);
+  const d = pts.map((p, k) => `${k ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ');
+  const steps = pts.map((p, k) => k ? `L${X(p[0]).toFixed(1)},${Y(pts[k - 1][1]).toFixed(1)} L${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}` : `M${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ');
+  const svg = pts.length > 1
+    ? `<svg viewBox="0 0 ${W} ${H}" class="score"><line x1="${L}" x2="${W - R}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="zero"/><path d="${steps} L${X(x1).toFixed(1)},${Y(score).toFixed(1)}" class="line"/>${pts.slice(1).map((p) => `<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="3" class="${p[1] >= (pts[pts.indexOf(p) - 1]?.[1] ?? 0) ? 'w' : 'l'}"/>`).join('')}<text x="${W - R + 4}" y="${(Y(score) + 3.5).toFixed(1)}" class="ax">${score >= 0 ? '+' : ''}${score}</text><text x="${L}" y="${H - 5}" class="ax">${when(x0)}</text><text x="${W - R}" y="${H - 5}" text-anchor="end" class="ax">${when(x1)}</text></svg>`
+    : `<div class="empty small">${t('No settled signals yet.')}</div>`;
+  void d;
+  return `<article class="an stats-card">
+    <div class="an-top"><div class="an-id"><b>${t('Score over time')}</b><div class="muted">${t('+1 per win, −1 per loss, from verified outcomes only')}</div></div>
+      <div class="an-hit ${score > 0 ? 'up' : score < 0 ? 'down' : 'muted'}">${score >= 0 ? '+' : ''}${score}<small>${t('net score')}</small></div></div>
+    ${svg}
+    <div class="an-stats"><span><b>${open.length}</b>${t('open now')}</span><span><b>${next ? left(next) : '—'}</b>${t('next expiry')}</span><span><b>${avgH} h</b>${t('avg window')}</span><span><b class="${last?.result === 1 ? 'up' : last?.result === 2 ? 'down' : ''}">${last ? t(RESULT[last.result]) : '—'}</b>${t('last result')}</span></div>
+  </article>`;
+}
+
 // ---- views
 function trackView() {
-  return `<section class="grid two">${S.analysts.map((a) => analystCard(a, 'track')).join('') || `<div class="card empty">${t('No analysts yet. Be the first: Publish tab.')}</div>`}</section>
+  return `<section class="grid two">${S.analysts.map((a) => analystCard(a, 'track') + statsCard(a)).join('') || `<div class="card empty">${t('No analysts yet. Be the first: Publish tab.')}</div>`}</section>
     <section class="card" style="margin-top:14px"><h3>${t('All signals')}</h3><p class="sub">${t('Every signal is a public fact; its levels are not. Outcomes appear only after the Zama KMS proof is verified on-chain.')}</p>
     ${list(S.signals, decryptBtn, t('No signals yet.'))}</section>`;
 }
@@ -565,7 +595,7 @@ function followerView() {
       <li><b>${t('Decrypt.')}</b> ${t('Open any signal of that analyst and press <b>Decrypt levels</b>. You sign one permit per session; the KMS re-encrypts the levels for your browser only.')}</li>
     </ol></section>
     <h3 class="h">${t('Analysts')}</h3>
-    <section class="grid two">${S.analysts.map((a) => analystCard(a, 'follow')).join('') || `<div class="card empty">${t('No analysts yet.')}</div>`}</section>
+    <section class="grid two">${S.analysts.map((a) => analystCard(a, 'follow') + statsCard(a)).join('') || `<div class="card empty">${t('No analysts yet.')}</div>`}</section>
     <h3 class="h">${subbed.length ? t('Signals from analysts you follow') : t('All signals')}</h3>
     <p class="sub">${t('Without a paid subscription the decryption returns zeros, never the levels.')}</p>
     ${list(subbed.length ? followed : S.signals, decryptBtn, t('Nothing yet.'))}`;
@@ -607,6 +637,10 @@ function bind() {
     S.tab = b.dataset.welcome as Tab; location.hash = S.tab; render();
     if (S.tab !== 'track' && !S.account) void run('Connecting', connect);
   }));
+  const wclose = document.querySelector<HTMLElement>('[data-welcome-close]');
+  if (wclose) wclose.onclick = () => { S.welcome = false; localStorage.setItem('cs-welcome', '1'); render(); };
+  const tut = document.querySelector<HTMLElement>('[data-tutorial]');
+  if (tut) tut.onclick = () => { S.welcome = false; localStorage.setItem('cs-welcome', '1'); render(); startTour((tab) => { if (S.tab !== tab) { S.tab = tab; location.hash = tab; render(); } }, () => render()); };
   document.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => (b.onclick = () => { setLang(b.dataset.lang as 'en' | 'es'); render(); }));
   bindCharts();
   const help = document.querySelector<HTMLElement>('[data-help]');
@@ -638,7 +672,8 @@ function bind() {
 }
 
 document.documentElement.lang = lang;
-onChartData(() => { if (!S.busy && !document.activeElement?.matches('input')) render(); });
+onChartData(() => { if (!S.busy && !tourActive() && !document.activeElement?.matches('input')) render(); });
 render();
 void detectWallet().then(refresh).catch(fail);
-window.setInterval(() => { if (!S.busy && !document.activeElement?.matches('input')) render(); }, 30000);
+document.addEventListener('cs-lang', () => render());
+window.setInterval(() => { if (!S.busy && !tourActive() && !document.activeElement?.matches('input')) render(); }, 30000);

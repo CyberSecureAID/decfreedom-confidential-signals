@@ -97,7 +97,8 @@ const ES: Record<string, string> = {
   'Pending settlement': 'Pendientes de liquidar', 'Everything is settled.': 'Todo está liquidado.', 'Poke': 'Poke', 'Seal': 'Sellar', 'Finalize with KMS proof': 'Finalizar con prueba KMS',
   // misc
   'Activity log': 'Registro de actividad', 'Nothing yet': 'Nada todavía', 'Loading on-chain data…': 'Cargando datos de la cadena…',
-  'Help': 'Ayuda', 'Language': 'Idioma',
+  'Help': 'Ayuda', 'Language': 'Idioma', 'Tutorial': 'Tutorial', 'Spanish': 'Español', 'English': 'Inglés',
+  'Score over time': 'Marcador en el tiempo', '+1 per win, −1 per loss, from verified outcomes only': '+1 por ganada, −1 por perdida, solo con resultados verificados', 'net score': 'marcador neto', 'open now': 'abiertas ahora', 'next expiry': 'próximo vencimiento', 'avg window': 'ventana media', 'last result': 'último resultado', 'No settled signals yet.': 'Aún no hay señales liquidadas.',
   // footer
   'Product': 'Producto', 'Verify on-chain': 'Verificar en cadena', 'Built with': 'Construido con', 'Contract': 'Contrato', 'Payment token (ERC-7984)': 'Token de pago (ERC-7984)',
   'Source code & docs': 'Código fuente y documentación', 'Confidentiality design': 'Diseño de confidencialidad', 'DecFreedom platform': 'Plataforma DecFreedom', 'Live Signals on DecFreedom': 'Signals en vivo en DecFreedom',

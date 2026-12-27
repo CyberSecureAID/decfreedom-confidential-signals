@@ -312,3 +312,58 @@ footer.ft { margin-top: 46px; border-top: 1px solid var(--line); padding-top: 26
 .chart .xh, .chart .yh { stroke: rgba(255,255,255,0.35); stroke-width: 1; stroke-dasharray: 2 2; }
 .chart .tip-bg { fill: #0f141b; stroke: var(--line2); }
 .chart .tip { fill: var(--ink); font-size: 8.5px; }
+
+/* ===== v5: bevels, 3D, tour ===== */
+.bv, .fact, .step, .an, .sig, .card, .wcard {
+  position: relative; border: 1.5px solid transparent; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(18,23,30,0.97), rgba(10,13,18,0.97)) padding-box,
+              linear-gradient(155deg, rgba(232,184,75,0.62) 0%, rgba(232,184,75,0.14) 26%, rgba(0,0,0,0.55) 58%, rgba(232,184,75,0.34) 100%) border-box;
+  box-shadow: 0 16px 34px rgba(0,0,0,0.6), 0 2px 0 rgba(255,255,255,0.05) inset, 0 -14px 30px rgba(232,184,75,0.05) inset;
+  transition: transform 0.3s cubic-bezier(0.22,0.85,0.3,1), box-shadow 0.3s;
+}
+.fact::after, .step::after, .an::after, .sig::after, .wcard::after {
+  content: ''; position: absolute; inset: 0; border-radius: 12px; pointer-events: none;
+  background: linear-gradient(148deg, rgba(255,255,255,0.06), transparent 34%, transparent 76%, rgba(0,0,0,0.22));
+}
+.fact:hover, .step:hover, .an:hover, .sig:hover, .wcard:hover { transform: translateY(-4px) scale(1.015); box-shadow: 0 22px 46px rgba(0,0,0,0.7), 0 2px 0 rgba(255,255,255,0.06) inset; }
+.an { background: radial-gradient(140% 90% at 100% 0%, rgba(232,184,75,0.10), transparent 55%), repeating-linear-gradient(135deg, rgba(255,255,255,0.018) 0 2px, transparent 2px 7px), linear-gradient(180deg, rgba(18,23,30,0.98), rgba(10,13,18,0.98)) padding-box, linear-gradient(155deg, rgba(232,184,75,0.62) 0%, rgba(232,184,75,0.14) 26%, rgba(0,0,0,0.55) 58%, rgba(232,184,75,0.34) 100%) border-box; }
+.sig { background: radial-gradient(90% 60% at 0% 0%, rgba(232,184,75,0.07), transparent 60%), linear-gradient(180deg, rgba(17,22,29,0.98), rgba(9,12,17,0.98)) padding-box, linear-gradient(155deg, rgba(232,184,75,0.62) 0%, rgba(232,184,75,0.14) 26%, rgba(0,0,0,0.55) 58%, rgba(232,184,75,0.34) 100%) border-box; }
+.card:hover { transform: none; }
+.an .sigs .sig:hover { transform: none; }
+.fact b { font-size: 22px; }
+.stats-card .score { width: 100%; height: auto; display: block; font-family: var(--mono); }
+.stats-card .zero { stroke: rgba(255,255,255,0.12); stroke-dasharray: 3 3; }
+.stats-card .line { fill: none; stroke: #E8B84B; stroke-width: 1.8; stroke-linejoin: round; }
+.stats-card circle.w { fill: #2ebd85; } .stats-card circle.l { fill: #f6465d; }
+.stats-card .ax { fill: rgba(255,255,255,0.45); font-size: 9px; }
+.empty.small { padding: 24px 10px; font-size: 12px; }
+
+.wl { position: relative; }
+.wl-bar { position: absolute; top: 12px; right: 12px; display: flex; gap: 8px; }
+.xbtn { height: 32px; min-width: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line2); background: rgba(255,255,255,0.04); color: var(--ink2); font-family: var(--disp); font-weight: 700; font-size: 12px; }
+.xbtn:hover { border-color: var(--gold); color: var(--gold); }
+
+.tour { position: fixed; inset: 0; z-index: 80; }
+.tour::before { content: ''; position: absolute; inset: 0; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); pointer-events: none;
+  mask: linear-gradient(#000 0 0) exclude, linear-gradient(#000 0 0) padding-box; }
+.tour-mask { position: absolute; inset: 0; display: block; }
+.tour-ring { fill: none; stroke: var(--gold); stroke-width: 1.5; filter: drop-shadow(0 0 10px rgba(232,184,75,0.6)); }
+.tour-link { fill: none; stroke: var(--gold); stroke-width: 1.5; stroke-dasharray: 5 5; opacity: 0.9; }
+.tour-dot { fill: var(--gold); }
+.tour-card { position: absolute; background: #0b0f15; border: 1.5px solid transparent; border-radius: 14px; padding: 14px 16px 12px;
+  background: linear-gradient(#0b0f15, #0b0f15) padding-box, linear-gradient(155deg, rgba(232,184,75,0.7), rgba(232,184,75,0.15) 30%, rgba(0,0,0,0.5) 60%, rgba(232,184,75,0.4)) border-box;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.7); color: var(--ink); }
+.tour-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.tour-n { font-family: var(--mono); font-size: 11px; color: var(--gold); flex: 1; }
+.tour-lang button { background: none; border: 1px solid var(--line2); color: var(--ink3); border-radius: 6px; padding: 1px 6px; font-family: var(--mono); font-size: 10.5px; cursor: pointer; margin-left: 3px; }
+.tour-lang button.on { color: var(--gold); border-color: var(--gold-lo); }
+.tour-x { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--line2); background: rgba(255,255,255,0.04); color: var(--ink2); font-size: 12px; }
+.tour-card h4 { margin: 0 0 6px; font-family: var(--disp); font-size: 15px; }
+.tour-card p { margin: 0 0 12px; font-size: 13px; color: var(--ink2); line-height: 1.5; }
+.tour-acts { display: flex; gap: 8px; align-items: center; }
+.tour-acts .sp { flex: 1; }
+
+.grid.two { align-items: stretch; }
+.an { align-content: start; }
+.stats-card .an-top { grid-template-columns: 1fr auto; }
+.stats-card .score { max-height: 140px; }

@@ -100,7 +100,7 @@ export function chartSVG(id: string, candles: Candle[], levels: Levels, isLong: 
     ${zones}
     ${body}
     <line x1="${px.toFixed(1)}" x2="${px.toFixed(1)}" y1="${T}" y2="${H - B}" class="pub"/>
-    <text x="${(px + 3).toFixed(1)}" y="${T + 9}" class="pub-t">${t('Published')} · ${isLong ? t('LONG') : t('SHORT')}</text>
+    <text x="${(px > W - R - 90 ? px - 3 : px + 3).toFixed(1)}" y="${H - B - 4}" text-anchor="${px > W - R - 90 ? 'end' : 'start'}" class="pub-t">${t('Published')} · ${isLong ? t('LONG') : t('SHORT')}</text>
     ${levels ? level(levels.target, 'tg', 'T') + level(levels.entry, 'en', 'E') + level(levels.stop, 'st', 'S') : `<rect x="${W - R + 2}" y="${(Y(last) - 7).toFixed(1)}" width="${R - 4}" height="14" rx="3" class="lv-bg now"/><text x="${W - R + 5}" y="${(Y(last) + 3.2).toFixed(1)}" class="lv-t now">${fmtP(last)}</text>`}
     <g class="hover" style="display:none"><line class="xh" y1="${T}" y2="${H - B}"/><line class="yh" x1="${L}" x2="${W - R}"/><rect class="tip-bg" rx="4"/><text class="tip"></text></g>
   </svg>`;
