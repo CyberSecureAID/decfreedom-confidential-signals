@@ -178,7 +178,7 @@ async function refresh() {
   const ids = Array.from({ length: Number(count) }, (_, i) => BigInt(i));
   const raws = ids.length ? await publicClient.multicall({ contracts: ids.map((id) => ({ ...C, functionName: 'getSignal', args: [id] })), allowFailure: false }) : [];
   S.signals = raws.map((r, i) => {
-    const [analyst, pair, isLong, publishedAt, expiresAt, lastPrice, status, result, outcomeHandle] = r as unknown as [Address, Hex, boolean, number, number, bigint, number, number, Hex];
+    const [analyst, pair, isLong, publishedAt, expiresAt, lastPrice, status, result, outcomeHandle] = r as unknown as [Address, Hex, boolean, number, number, bigint, number, number, Hex, Address];
     return { id: ids[i], analyst, pair, isLong, publishedAt: Number(publishedAt), expiresAt: Number(expiresAt), lastPrice, status, result, outcomeHandle };
   }).reverse().filter((x) => PAIR_NAMES[x.pair] !== 'DEMO/USD');
 

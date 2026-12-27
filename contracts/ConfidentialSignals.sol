@@ -79,6 +79,7 @@ contract ConfidentialSignals is ZamaMultiChainConfig, Ownable2Step, ReentrancyGu
     struct Signal {
         address analyst;
         bytes32 pair;
+        IPriceFeed feed; // snapshot at publish time: a later setFeed cannot change an open signal's oracle
         bool isLong;
         uint48 publishedAt;
         uint48 expiresAt;
@@ -156,6 +157,7 @@ contract ConfidentialSignals is ZamaMultiChainConfig, Ownable2Step, ReentrancyGu
     error BadPrice();
     error HandleMismatch();
     error Paused();
+    error BadName();
 
     constructor(address paymentToken, address initialOwner) Ownable(initialOwner) {
         PAYMENT_TOKEN = IERC7984(paymentToken);
@@ -183,6 +185,7 @@ contract ConfidentialSignals is ZamaMultiChainConfig, Ownable2Step, ReentrancyGu
     function registerAnalyst(string calldata name, uint64 monthlyFee) external {
         Analyst storage a = analysts[msg.sender];
         if (bytes(a.name).length != 0) revert AlreadyRegistered();
+        if (bytes(name).length == 0 || bytes(name).length > 48) revert BadName();
         a.name = name;
         a.monthlyFee = monthlyFee;
         a.active = true;
@@ -193,6 +196,7 @@ contract ConfidentialSignals is ZamaMultiChainConfig, Ownable2Step, ReentrancyGu
     function updateAnalyst(string calldata name, uint64 monthlyFee, bool active) external {
         Analyst storage a = analysts[msg.sender];
         if (bytes(a.name).length == 0) revert UnknownAnalyst();
+        if (bytes(name).length == 0 || bytes(name).length > 48) revert BadName();
         a.name = name;
         a.monthlyFee = monthlyFee;
         a.active = active;
@@ -229,8 +233,10 @@ contract ConfidentialSignals is ZamaMultiChainConfig, Ownable2Step, ReentrancyGu
 
         uint48 base = s.until > block.timestamp ? s.until : uint48(block.timestamp);
         s.until = base + SUBSCRIPTION_PERIOD;
-        // A renewal keeps access if either the previous or the new payment succeeded.
-        s.paid = FHE.isInitialized(s.paid) ? FHE.or(s.paid, paid) : paid;
+        // The latest payment decides access. OR-ing with an old flag would let a paid follower extend for free
+        // with failing transfers; replacing it means an early renewal with insufficient balance loses access
+        // (the follower can simply renew again with funds).
+        s.paid = paid;
         FHE.allowThis(s.paid);
         FHE.allow(s.paid, msg.sender);
 
@@ -296,7 +302,8 @@ contract ConfidentialSignals is ZamaMultiChainConfig, Ownable2Step, ReentrancyGu
         s.isLong = isLong;
         s.publishedAt = uint48(block.timestamp);
         s.expiresAt = uint48(block.timestamp) + duration;
-        (s.lastPrice,) = _readFeed(pair);
+        s.feed = feeds[pair];
+        (s.lastPrice,) = _readFeed(s.feed);
         s.entry = entry;
         s.stop = stop;
         s.target = target;
@@ -335,7 +342,7 @@ contract ConfidentialSignals is ZamaMultiChainConfig, Ownable2Step, ReentrancyGu
         if (s.status != Status.Open) revert BadStatus();
         if (block.timestamp > s.expiresAt) revert BadStatus();
 
-        (uint64 price, uint256 updatedAt) = _readFeed(s.pair);
+        (uint64 price, uint256 updatedAt) = _readFeed(s.feed);
         if (updatedAt < s.publishedAt) revert StalePrice();
 
         uint64 lo = price < s.lastPrice ? price : s.lastPrice;
@@ -356,7 +363,7 @@ contract ConfidentialSignals is ZamaMultiChainConfig, Ownable2Step, ReentrancyGu
         if (s.status != Status.Open) revert BadStatus();
         if (block.timestamp <= s.expiresAt && msg.sender != s.analyst) revert NotExpired();
 
-        (uint64 price, uint256 updatedAt) = _readFeed(s.pair);
+        (uint64 price, uint256 updatedAt) = _readFeed(s.feed);
         if (updatedAt >= s.publishedAt) {
             uint64 lo = price < s.lastPrice ? price : s.lastPrice;
             uint64 hi = price > s.lastPrice ? price : s.lastPrice;
@@ -451,7 +458,8 @@ contract ConfidentialSignals is ZamaMultiChainConfig, Ownable2Step, ReentrancyGu
             uint64 lastPrice,
             Status status,
             Result result,
-            bytes32 outcomeHandle
+            bytes32 outcomeHandle,
+            address feed
         )
     {
         Signal storage s = _signal(id);
@@ -464,7 +472,8 @@ contract ConfidentialSignals is ZamaMultiChainConfig, Ownable2Step, ReentrancyGu
             s.lastPrice,
             s.status,
             s.result,
-            euint8.unwrap(s.outcome)
+            euint8.unwrap(s.outcome),
+            address(s.feed)
         );
     }
 
@@ -500,9 +509,8 @@ contract ConfidentialSignals is ZamaMultiChainConfig, Ownable2Step, ReentrancyGu
         return _signals[id];
     }
 
-    /// @dev Reads the feed and normalises to 8 decimals.
-    function _readFeed(bytes32 pair) private view returns (uint64 price, uint256 updatedAt) {
-        IPriceFeed f = feeds[pair];
+    /// @dev Reads a feed and normalises to 8 decimals.
+    function _readFeed(IPriceFeed f) private view returns (uint64 price, uint256 updatedAt) {
         if (address(f) == address(0)) revert UnknownPair();
         (, int256 answer,, uint256 upd,) = f.latestRoundData();
         if (answer <= 0) revert BadPrice();

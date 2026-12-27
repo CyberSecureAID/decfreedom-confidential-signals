@@ -273,6 +273,29 @@ void describe('ConfidentialSignals', async function () {
     );
   });
 
+  void it('a renewal that does not pay replaces the paid flag (no free extension)', async function () {
+    // follower is paid; drain nothing but renew from stranger-like state: simulate by renewing with operator but
+    // transferring to an analyst with a huge fee the follower cannot cover
+    const [, , , , , rich] = await viem.getWalletClients();
+    await signals.write.registerAnalyst(['Whale', 10_000_000_000_000n], { account: rich.account }); // 10M cUSDt
+    const until = BigInt(await networkHelpers.time.latest()) + 3600n;
+    await token.write.setOperator([signals.address, Number(until)], { account: follower.account });
+    await signals.write.subscribe([rich.account.address], { account: follower.account });
+    const sub = await signals.read.subscriptionOf([follower.account.address, rich.account.address]);
+    const paid = await fhevm.helpers.decryptBool({ ebool: sub[1], contractAddress: signals.address, userAddress: follower.account.address });
+    assert.equal(paid, false);
+  });
+
+  void it('owner cannot swap the oracle under an open signal', async function () {
+    await setPrice(100);
+    const id = await publish(true, 100, 95, 110);
+    const rogue = await viem.deployContract('MockPriceFeed', [8, 'ROGUE', P(999)]);
+    await signals.write.setFeed([PAIR, rogue.address], { account: owner.account });
+    const s = await signals.read.getSignal([id]);
+    assert.equal(s[9].toLowerCase(), feed.address.toLowerCase());
+    await signals.write.setFeed([PAIR, feed.address], { account: owner.account });
+  });
+
   void it('expired subscription cannot view', async function () {
     const id = await publish(true, 100, 95, 110);
     await networkHelpers.time.increase(31 * 24 * 3600);

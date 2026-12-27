@@ -2,7 +2,9 @@
 
 **BNB Chain Privacy Hackathon · Zama track (Confidential Onchain Finance) · BSC testnet**
 
-> Status: **deployed on BSC testnet and exercised end to end with the real Zama relayer and KMS** (encrypt → publish → user-decrypt → poke → seal → KMS public decryption → on-chain proof verification). 15/15 local tests. Demo video and X thread pending. Built by [DecFreedom](https://decfreedom.com) with AI assistance (Claude); product direction, review and operation by the DecFreedom team.
+> **Live demo:** https://cybersecureaid.github.io/decfreedom-confidential-signals/ · **Docs:** [CONFIDENTIALITY.md](CONFIDENTIALITY.md) · [SECURITY.md](SECURITY.md)
+>
+> Status: deployed on BSC testnet and exercised end to end with the real Zama relayer and KMS (encrypt → publish → user-decrypt → poke → seal → KMS public decryption → on-chain proof verification). 17/17 tests, CI on every push, permissionless keeper running every 10 minutes. Demo video and X thread pending. Built by [DecFreedom](https://decfreedom.com) with AI assistance (Claude); product direction, review and operation by the DecFreedom team.
 
 ## The problem
 
@@ -34,9 +36,12 @@ The result is a track record anyone can audit, built from signals nobody but the
 
 | Contract | Address |
 |---|---|
-| ConfidentialSignals | [`0xf27ddc3676421ddc776212a9b2182bd2c511a2d9`](https://testnet.bscscan.com/address/0xf27ddc3676421ddc776212a9b2182bd2c511a2d9) |
+| ConfidentialSignals | [`0x0820b47c59e55596f8d929d89ee548e204ec79ad`](https://testnet.bscscan.com/address/0x0820b47c59e55596f8d929d89ee548e204ec79ad) |
 | ConfidentialUSDTest (ERC-7984, faucet) | [`0xdc2b671847154bfc1a744b0b8f96fbae237c5927`](https://testnet.bscscan.com/address/0xdc2b671847154bfc1a744b0b8f96fbae237c5927) |
-| MockPriceFeed DEMO/USD | [`0x7b8bfd191ef8c08728a24c5ec1d6afeb5601b4a8`](https://testnet.bscscan.com/address/0x7b8bfd191ef8c08728a24c5ec1d6afeb5601b4a8) |
+| Chainlink feeds (BNB, BTC, ETH / USD) | `0x2514…7526`, `0x5741…515C`, `0x143d…8BA7` |
+| Keeper-mirrored spot feeds (BNB, BTC, ETH, SOL / USDT) | see `deployments.bscTestnet.json` |
+
+Previous deployment `0xf27d…a2d9` (v1) was retired after the self-review in `SECURITY.md`; its full lifecycle run is kept below for reference.
 
 Full lifecycle recorded on testnet by `scripts/smoke.mjs` (signal #2, about one minute end to end):
 
@@ -54,7 +59,10 @@ finalize       0x927a17a2d97be461502b4fa4f6aa6e9c4413283b8c5d94171b73d9de85a8973
 contracts/ConfidentialSignals.sol      main contract (Zama FHEVM, ERC-7984 payments, Chainlink-style feeds)
 contracts/mocks/ConfidentialUSDTest.sol ERC-7984 test token with faucet (testnet only)
 contracts/mocks/MockPriceFeed.sol       owner-settable feed used for the DEMO/USD pair and tests
-test/ConfidentialSignals.ts            15 end-to-end tests on the FHEVM mock (fill, win, loss, invalid, ACL, proofs)
+test/ConfidentialSignals.ts            17 end-to-end tests on the FHEVM mock (fill, win, loss, invalid, ACL, proofs, oracle snapshot, renewals)
+scripts/keeper.mjs                      permissionless keeper (GitHub Actions, every 10 min): feeds, pokes, seals, finalizes
+CONFIDENTIALITY.md                      what stays encrypted, who can decrypt, trust model, limits
+SECURITY.md                             self-review: findings, fixes, gas, mainnet checklist
 scripts/deploy.ts                       deployment to BSC testnet
 scripts/smoke.mjs                       end-to-end run against the live testnet (relayer + KMS)
 web/                                    dApp (Vite + viem + @fhevm/sdk): analyst, follower, keeper and public track record
