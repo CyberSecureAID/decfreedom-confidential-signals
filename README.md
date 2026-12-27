@@ -2,7 +2,7 @@
 
 **BNB Chain Privacy Hackathon · Zama track (Confidential Onchain Finance) · BSC testnet**
 
-> Status: contracts + tests done (15/15 passing). Testnet deployment, frontend, docs and demo video in progress. Built by [DecFreedom](https://decfreedom.com) with AI assistance (Claude); product direction, review and operation by the DecFreedom team.
+> Status: **deployed on BSC testnet and exercised end to end with the real Zama relayer and KMS** (encrypt → publish → user-decrypt → poke → seal → KMS public decryption → on-chain proof verification). 15/15 local tests. Demo video and X thread pending. Built by [DecFreedom](https://decfreedom.com) with AI assistance (Claude); product direction, review and operation by the DecFreedom team.
 
 ## The problem
 
@@ -30,6 +30,24 @@ The result is a track record anyone can audit, built from signals nobody but the
 4. **Poke** — anyone (keeper, follower, analyst) can call `poke`; the contract reads the price feed and updates encrypted `filled / hitTarget / hitStop` flags using the price range since the last poke. Stop beats target inside one range (conservative).
 5. **Seal & finalize** — after expiry (or earlier, by the analyst) `seal` computes the encrypted outcome and makes it publicly decryptable; `finalize` verifies the KMS signatures with `FHE.checkSignatures` and updates the analyst's public score.
 
+## Live on BSC testnet (chain id 97)
+
+| Contract | Address |
+|---|---|
+| ConfidentialSignals | [`0xf27ddc3676421ddc776212a9b2182bd2c511a2d9`](https://testnet.bscscan.com/address/0xf27ddc3676421ddc776212a9b2182bd2c511a2d9) |
+| ConfidentialUSDTest (ERC-7984, faucet) | [`0xdc2b671847154bfc1a744b0b8f96fbae237c5927`](https://testnet.bscscan.com/address/0xdc2b671847154bfc1a744b0b8f96fbae237c5927) |
+| MockPriceFeed DEMO/USD | [`0x7b8bfd191ef8c08728a24c5ec1d6afeb5601b4a8`](https://testnet.bscscan.com/address/0x7b8bfd191ef8c08728a24c5ec1d6afeb5601b4a8) |
+
+Full lifecycle recorded on testnet by `scripts/smoke.mjs` (signal #2, about one minute end to end):
+
+```
+publishSignal  0x9409e073c41b0e09d8f08a564efcc38d2d12e8bf01501e27a3203c4e7eafe33e  (3 encrypted inputs, 963k gas)
+poke           0x1925a64bfc1623d4aa09cd992a03862dee34bf503aa67ba29ce564d78708ab73  (entry touched, encrypted)
+poke           0x7b0db03b747bd19a67f433d602f1a8851699479da70861cda4641521ebdc40cd  (target touched, encrypted)
+seal           0xa77f751f9aefa175f349464cb33d218af3cb7ba3b1294b0da137d6499935c6e0  (outcome made publicly decryptable)
+finalize       0x927a17a2d97be461502b4fa4f6aa6e9c4413283b8c5d94171b73d9de85a89739  (KMS signatures verified on-chain → Win)
+```
+
 ## Repository
 
 ```
@@ -38,6 +56,8 @@ contracts/mocks/ConfidentialUSDTest.sol ERC-7984 test token with faucet (testnet
 contracts/mocks/MockPriceFeed.sol       owner-settable feed used for the DEMO/USD pair and tests
 test/ConfidentialSignals.ts            15 end-to-end tests on the FHEVM mock (fill, win, loss, invalid, ACL, proofs)
 scripts/deploy.ts                       deployment to BSC testnet
+scripts/smoke.mjs                       end-to-end run against the live testnet (relayer + KMS)
+web/                                    dApp (Vite + viem + @fhevm/sdk): analyst, follower, keeper and public track record
 ```
 
 ## Run the tests

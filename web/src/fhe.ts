@@ -3,8 +3,12 @@
 // - userDecrypt(): decrypts handles the contract allowed for the connected wallet (EIP-712 permit, signed once per session)
 // - publicDecrypt(): fetches a publicly decryptable handle with the KMS proof, ready for finalize()
 import { createFhevmClient, initFhevmRuntime, setFhevmRuntimeConfig, hasFhevmRuntimeConfig } from '@fhevm/sdk/viem';
-import { bscTestnet } from '@fhevm/sdk/chains';
-import type { Address, Hex, PublicClient, WalletClient } from 'viem';
+import { bscTestnet, sepolia as zamaSepolia } from '@fhevm/sdk/chains';
+import { createPublicClient, http, type Address, type Hex, type PublicClient, type WalletClient } from 'viem';
+import { sepolia } from 'viem/chains';
+
+// The FHE public key and CRS are verified against Zama's KMSGeneration contract on Ethereum Sepolia.
+const SEPOLIA_RPC = 'https://ethereum-sepolia-rpc.publicnode.com';
 
 type Client = ReturnType<typeof createFhevmClient>;
 
@@ -16,7 +20,8 @@ export function fhevmReady(publicClient: PublicClient): Promise<Client> {
   ready = (async () => {
     if (!hasFhevmRuntimeConfig()) setFhevmRuntimeConfig({});
     await initFhevmRuntime();
-    const c = createFhevmClient({ publicClient, chain: bscTestnet });
+    const sepoliaClient = createPublicClient({ chain: sepolia, transport: http(SEPOLIA_RPC) });
+    const c = createFhevmClient({ publicClient, chain: bscTestnet, options: { keyVerification: { chain: zamaSepolia, client: sepoliaClient } } });
     await c.ready;
     client = c;
     return c;
@@ -52,7 +57,7 @@ async function permitFor(c: Client, wallet: WalletClient, user: Address, contrac
     startTimestamp: Math.floor(Date.now() / 1000) - 60,
     durationSeconds: 7 * 24 * 3600,
     signerAddress: user,
-    signer: wallet,
+    signer: { signTypedData: (data: Parameters<WalletClient['signTypedData']>[0]) => wallet.signTypedData({ ...data, account: user }) },
     transportKeyPair,
   });
   const entry = { transportKeyPair, signedPermit };
