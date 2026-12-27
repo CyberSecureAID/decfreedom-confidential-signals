@@ -10,6 +10,7 @@ const TARGETS = {
   sepolia2: 'https://rpc.sepolia.org',
   s3: 'https://zama-mpc-testnet-public-efd88e2b.s3.eu-west-1.amazonaws.com',
   binance: 'https://data-api.binance.vision',
+  etherscan: 'https://api.etherscan.io',
 };
 const PAGE = `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fondear deployer (BSC testnet)</title>
 <style>body{font-family:system-ui;background:#05070a;color:#f3f5f7;max-width:560px;margin:40px auto;padding:0 18px;line-height:1.5}button{font:inherit;font-weight:700;background:#E8B84B;color:#141004;border:0;border-radius:10px;padding:14px 18px;width:100%;margin:10px 0;cursor:pointer}code{background:#1a1f27;padding:2px 6px;border-radius:6px;word-break:break-all}#log{font-family:monospace;font-size:13px;color:#c4cad3;white-space:pre-wrap;margin-top:14px}</style>
