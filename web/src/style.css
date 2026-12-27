@@ -216,3 +216,28 @@ footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line);
   .tl li span { display: none; }
   .fact b { font-size: 16px; }
 }
+
+/* identicon + welcome */
+.idn { width: 16px; height: 16px; border-radius: 50%; display: inline-block; box-shadow: inset 0 0 0 2px #0b0e13; }
+.wl-bg { position: fixed; inset: 0; z-index: 60; background: rgba(3,5,8,0.78); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 16px; }
+.wl { width: min(640px, 100%); background: #0b0f15; border: 1px solid var(--line2); border-radius: 18px; padding: 26px 26px 18px; box-shadow: 0 30px 80px rgba(0,0,0,0.6); }
+.wl-mark { width: 44px; height: 44px; border-radius: 12px; background: var(--gold-bg); border: 1px solid var(--gold-lo); display: grid; place-items: center; margin-bottom: 14px; }
+.wl h2 { font-family: var(--disp); font-size: clamp(20px, 3vw, 26px); margin: 0 0 10px; line-height: 1.15; }
+.wl p { margin: 0 0 16px; color: var(--ink2); font-size: 14px; line-height: 1.55; }
+.wl-roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.wl-role { text-align: left; padding: 14px; border-radius: 12px; border: 1px solid var(--line2); background: rgba(255,255,255,0.03); color: var(--ink); display: grid; gap: 4px; transition: border-color 0.15s, background 0.15s, transform 0.08s; }
+.wl-role:hover { border-color: var(--gold); background: var(--gold-bg); }
+.wl-role:active { transform: scale(0.97); }
+.wl-role b { font-family: var(--disp); font-size: 14px; }
+.wl-role span { font-size: 12px; color: var(--ink3); line-height: 1.4; }
+.wl-foot { margin: 16px 0 0 !important; font-size: 11.5px !important; color: var(--ink4) !important; }
+@media (max-width: 640px) { .wl-roles { grid-template-columns: 1fr; } .wl { padding: 20px 18px 14px; } .top [data-help] { display: none; } }
+
+.idav { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
+.welcome { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 18px 0 4px; }
+.wcard { border: 1px solid var(--line); border-radius: 14px; background: var(--surf); padding: 16px; display: grid; gap: 8px; align-content: start; }
+.wcard .wk { font-family: var(--mono); font-size: 11px; letter-spacing: 0.5px; text-transform: uppercase; color: var(--gold); }
+.wcard b { font-family: var(--disp); font-size: 15px; }
+.wcard p { margin: 0 0 4px; font-size: 12.5px; color: var(--ink3); line-height: 1.5; }
+.wcard .btn { justify-self: start; }
+@media (max-width: 820px) { .welcome { grid-template-columns: 1fr; } }

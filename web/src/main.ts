@@ -65,6 +65,7 @@ const S = {
   demoPrice: '',
   openAnalyst: undefined as Address | undefined,
   loaded: false,
+  welcome: localStorage.getItem('cs-welcome') !== '1',
 };
 
 const publicClient: PublicClient = createPublicClient({ chain: bscTestnet, transport: http(RPC) });
@@ -115,9 +116,12 @@ async function detectWallet() {
     if (acc) S.account = acc;
     S.chainId = await wallet.getChainId();
   } catch { /* ignore */ }
-  const on = (e as unknown as { on?: (ev: string, cb: (x: unknown) => void) => void }).on;
-  on?.('accountsChanged', (accs) => { S.account = (accs as Address[])[0]; S.clear = {}; S.subs = {}; void refresh(); });
-  on?.('chainChanged', (id) => { S.chainId = Number(id as string); render(); });
+  const p = e as unknown as { on?: (ev: string, cb: (x: unknown) => void) => void };
+  if (typeof p.on === 'function') {
+    // Must be called as a method: MetaMask's provider relies on `this`.
+    p.on('accountsChanged', (accs) => { S.account = (accs as Address[])[0]; S.clear = {}; S.subs = {}; void refresh(); });
+    p.on('chainChanged', (id) => { S.chainId = Number(id as string); render(); });
+  }
 }
 
 async function connect() {
@@ -288,6 +292,7 @@ function render() {
       <a class="mono" href="${EXPLORER}/address/${TOKEN}" target="_blank" rel="noopener">cUSDt ${short(TOKEN)}</a>
       <a href="https://github.com/CyberSecureAID/decfreedom-confidential-signals" target="_blank" rel="noopener">Source & docs</a>
     </footer>
+    ${S.welcome ? welcome() : ''}
     ${S.toast ? `<div class="toast ${S.toast.k}">${esc(S.toast.m)}</div>` : ''}
     ${S.busy ? `<div class="busy"><span class="spin"></span>${esc(S.busy)}…</div>` : ''}`;
   bind();
@@ -298,7 +303,8 @@ function walletPill() {
   const net = onChain()
     ? `<span class="pill"><span class="dot"></span>BSC Testnet${S.balance !== undefined ? ` · ${(Number(S.balance) / 1e18).toFixed(3)} tBNB` : ''}</span>`
     : `<button class="pill warn" data-act="switch" title="Click to switch"><span class="dot"></span>Wrong network · switch</button>`;
-  const fox = `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 13.3 9.6l1.5-3.4L21 4Z" fill="#E2761B"/><path d="M3 4l7.6 5.7-1.4-3.5L3 4Z" fill="#E4761B"/><path d="m18.5 15.6-2 3.1 4.3 1.2 1.2-4.2-3.5-.1Z" fill="#E4761B"/><path d="m2 15.7 1.2 4.2 4.3-1.2-2-3.1-3.5.1Z" fill="#E4761B"/><path d="M7.3 11.1 6.1 13l4.2.2-.1-4.6-2.9 2.5Z" fill="#E4761B"/><path d="m16.7 11.1-3-2.6-.1 4.7 4.2-.2-1.1-1.9Z" fill="#E4761B"/><path d="m7.5 18.7 2.5-1.2-2.2-1.7-.3 2.9Z" fill="#E4761B"/><path d="m14 17.5 2.5 1.2-.3-2.9-2.2 1.7Z" fill="#E4761B"/><path d="M10 17.5 7.5 18.7l.2 1.9 3.1-.1.1-2.1-.9-.9Z" fill="#C0AD9E"/><path d="m14 17.5-.9.9.1 2.1 3.1.1.2-1.9-2.5-1.2Z" fill="#C0AD9E"/><path d="M12 15.8 9.9 15l.7-.7h2.8l.7.7-2.1.8Z" fill="#161616"/></svg>`;
+  const h = parseInt(S.account.slice(2, 8), 16);
+  const fox = `<span class="idn" style="background:conic-gradient(from ${h % 360}deg, hsl(${h % 360} 70% 55%), hsl(${(h * 7) % 360} 70% 45%), hsl(${h % 360} 70% 55%))"></span>`;
   return `${net}<span class="pill acct" title="${S.account}">${fox}${short(S.account)}</span>`;
 }
 
@@ -309,6 +315,7 @@ function topBar() {
     <span class="sp"></span>
     ${walletPill()}
     <button class="btn ghost sm" data-act="refresh" title="Refresh" ${S.busy ? 'disabled' : ''}>↻</button>
+    <button class="btn ghost sm" data-help title="What is this?">?</button>
   </header>`;
 }
 
@@ -342,6 +349,20 @@ function starter(m: Analyst | undefined) {
       ${step(anySub, 4, 'Follow an analyst', 'Pay in confidential cUSDt and decrypt their levels.', 'follower')}
     </div>
   </section>`;
+}
+
+function welcome() {
+  return `<div class="wl-bg"><div class="wl">
+    <div class="wl-mark"><svg width="26" height="26" viewBox="0 0 32 32"><path d="M8 22 L14 12 L19 18 L24 9" fill="none" stroke="#E8B84B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <h2>Trading signals you can verify, that nobody can copy.</h2>
+    <p>An analyst publishes a signal with its entry, stop and target <b>encrypted</b>. Followers who pay can decrypt it. When it expires, the contract checks the result against the Chainlink price <b>on the encrypted data</b> and publishes only win or loss. Everything runs on BNB Smart Chain testnet with test money.</p>
+    <div class="wl-roles">
+      <button class="wl-role" data-welcome="analyst"><b>I'm an analyst</b><span>Register and publish an encrypted signal</span></button>
+      <button class="wl-role" data-welcome="follower"><b>I'm a follower</b><span>Subscribe and decrypt an analyst's levels</span></button>
+      <button class="wl-role" data-welcome="track"><b>Just looking</b><span>See the public track record</span></button>
+    </div>
+    <p class="wl-foot">Built by DecFreedom on the Zama Protocol · BNB Privacy Hackathon</p>
+  </div></div>`;
 }
 
 // ---- signal card
@@ -498,6 +519,13 @@ function bind() {
     const tabs = document.querySelector('.tabs') as HTMLElement | null;
     if (tabs && b.closest('.starter, .an, .brand')) window.scrollTo({ top: tabs.offsetTop - 10, behavior: 'smooth' });
   }));
+  document.querySelectorAll<HTMLElement>('[data-welcome]').forEach((b) => (b.onclick = () => {
+    S.welcome = false; localStorage.setItem('cs-welcome', '1');
+    S.tab = b.dataset.welcome as Tab; location.hash = S.tab; render();
+    if (S.tab !== 'track' && !S.account) void run('Connecting', connect);
+  }));
+  const help = document.querySelector<HTMLElement>('[data-help]');
+  if (help) help.onclick = () => { S.welcome = true; render(); };
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => { S.openAnalyst = same(S.openAnalyst, b.dataset.open) ? undefined : (b.dataset.open as Address); render(); }));
   document.querySelectorAll<HTMLInputElement>('[data-form]').forEach((i) => (i.oninput = () => { (S.form as Record<string, unknown>)[i.dataset.form!] = i.value; }));
   document.querySelectorAll<HTMLInputElement>('[data-reg]').forEach((i) => (i.oninput = () => { (S.reg as Record<string, string>)[i.dataset.reg!] = i.value; }));
@@ -510,8 +538,9 @@ function bind() {
       const id = b.dataset.id ? BigInt(b.dataset.id) : undefined;
       const sig = id !== undefined ? S.signals.find((s) => s.id === id)! : undefined;
       const a = b.dataset.a as Address | undefined;
+      const then = b.dataset.then as Tab | undefined;
       const map: Record<string, [string, () => Promise<void>]> = {
-        connect: ['Connecting', connect], switch: ['Switching network', switchNetwork], refresh: ['Refreshing', refresh],
+        connect: ['Connecting', async () => { await connect(); if (then && S.account) { S.tab = then; location.hash = then; render(); } }], switch: ['Switching network', switchNetwork], refresh: ['Refreshing', refresh],
         register: ['Registering', register], publish: ['Publishing', publish], faucet: ['Minting test tokens', faucet],
         subscribe: ['Subscribing', () => subscribe(a!)], checkPaid: ['Checking payment', () => checkPaid(a!)],
         reveal: ['Decrypting', () => reveal(sig!)], poke: ['Poking', () => poke(id!)], seal: ['Sealing', () => seal(id!)],
