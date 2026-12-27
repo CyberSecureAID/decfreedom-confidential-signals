@@ -18,6 +18,8 @@ import { bscTestnet } from 'viem/chains';
 import deployments from '../../deployments.bscTestnet.json';
 import { signalsAbi, tokenAbi, feedAbi } from './abi';
 import { encryptUint64s, publicDecryptWithProof, userDecrypt } from './fhe';
+import { t, lang, setLang } from './i18n';
+import { chartSVG, pointsFor, onChartData } from './chart';
 
 // ------------------------------------------------------------------ config
 const CFG = deployments as {
@@ -33,8 +35,18 @@ for (const name of Object.keys(CFG.pairs)) PAIR_NAMES[keccak256(toHex(name))] = 
 const RPC = 'https://data-seed-prebsc-1-s1.bnbchain.org:8545';
 const EXPLORER = 'https://testnet.bscscan.com';
 const RESULT = ['Pending', 'Win', 'Loss', 'Not filled', 'Invalid'] as const;
+const BASE = import.meta.env.BASE_URL;
+const PHOTOS: Record<string, string> = { '0x4b38ab60f87184bedcdeae098555e13674632b44': `${BASE}analysts/atlas.webp` };
+const COIN_LOGOS: Record<string, string> = {
+  'BNB/USD': 'https://assets.coingecko.com/coins/images/825/small/bnb-icon2_2x.png',
+  'BTC/USD': 'https://assets.coingecko.com/coins/images/1/small/bitcoin.png',
+  'ETH/USD': 'https://assets.coingecko.com/coins/images/279/small/ethereum.png',
+  'SOL/USD': 'https://assets.coingecko.com/coins/images/4128/small/solana.png',
+};
+const DECFREEDOM = 'https://decfreedom.com';
 type Tab = 'track' | 'analyst' | 'follower' | 'keeper';
 const TABS: Record<Tab, string> = { track: 'Track record', analyst: 'Publish', follower: 'Follow', keeper: 'Settlement' };
+const pokes: Record<string, [number, number][]> = {};
 
 // ------------------------------------------------------------------ state
 type Signal = {
@@ -77,8 +89,8 @@ const $ = (sel: string) => document.querySelector(sel) as HTMLElement;
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const price = (p: bigint) => (Number(p) / 1e8).toLocaleString('en-US', { maximumFractionDigits: 4 });
 const when = (ts: number) => new Date(ts * 1000).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
-const ago = (ts: number) => { const d = Math.max(0, Math.floor(Date.now() / 1000 - ts)); return d < 3600 ? `${Math.floor(d / 60)} min ago` : d < 86400 ? `${Math.floor(d / 3600)} h ago` : `${Math.floor(d / 86400)} d ago`; };
-const left = (ts: number) => { const d = ts - Math.floor(Date.now() / 1000); if (d <= 0) return 'expired'; return d < 3600 ? `${Math.floor(d / 60)} min left` : d < 86400 ? `${Math.floor(d / 3600)} h left` : `${Math.floor(d / 86400)} d left`; };
+const ago = (ts: number) => { const d = Math.max(0, Math.floor(Date.now() / 1000 - ts)); return d < 3600 ? `${Math.floor(d / 60)} ${t('min ago')}` : d < 86400 ? `${Math.floor(d / 3600)} ${t('h ago')}` : `${Math.floor(d / 86400)} ${t('d ago')}`; };
+const left = (ts: number) => { const d = ts - Math.floor(Date.now() / 1000); if (d <= 0) return t('expired'); return d < 3600 ? `${Math.floor(d / 60)} ${t('min left')}` : d < 86400 ? `${Math.floor(d / 3600)} ${t('h left')}` : `${Math.floor(d / 86400)} ${t('d left')}`; };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const same = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 const onChain = () => S.chainId === bscTestnet.id;
@@ -177,6 +189,27 @@ async function refresh() {
   try { S.feedOwner = await publicClient.readContract({ address: CFG.DemoFeed, abi: feedAbi, functionName: 'owner' }); } catch { /* ignore */ }
   S.loaded = true;
   render();
+  void loadPokes();
+}
+
+async function loadPokes() {
+  // Price path recorded on-chain by pokes (used for pairs without a public market, e.g. DEMO/USD).
+  try {
+    const latest = await publicClient.getBlockNumber();
+    const CHUNK = 2000n, N = 6n; // ~12k blocks back, in RPC-friendly chunks
+    const ranges = Array.from({ length: Number(N) }, (_, i) => ({ fromBlock: latest - CHUNK * BigInt(i + 1) + 1n, toBlock: latest - CHUNK * BigInt(i) }));
+    const logs = (await Promise.all(ranges.map((r) => publicClient.getContractEvents({ ...C, eventName: 'SignalPoked', ...r }).catch(() => [])))).flat();
+    const byId: Record<string, [number, number][]> = {};
+    for (const l of logs) {
+      const { id, price: pr, updatedAt } = l.args as { id: bigint; price: bigint; updatedAt: bigint };
+      (byId[id.toString()] ??= []).push([Number(updatedAt), Number(pr) / 1e8]);
+    }
+    for (const s of S.signals) {
+      const arr = byId[s.id.toString()] ?? [];
+      pokes[s.id.toString()] = [[s.publishedAt, arr.length ? arr[0][1] : Number(s.lastPrice) / 1e8], ...arr, [Math.min(s.expiresAt, Math.floor(Date.now() / 1000)), Number(s.lastPrice) / 1e8]];
+    }
+    render();
+  } catch { /* optional */ }
 }
 
 const me = () => (S.account ? S.analysts.find((a) => same(a.address, S.account)) : undefined);
@@ -281,17 +314,12 @@ function render() {
     ${hero()}
     ${S.account && onChain() ? starter(m) : ''}
     <nav class="tabs" role="tablist">
-      ${(Object.keys(TABS) as Tab[]).map((t) => `<button role="tab" class="tab ${S.tab === t ? 'on' : ''}" data-tab="${t}">${TABS[t]}</button>`).join('')}
+      ${(Object.keys(TABS) as Tab[]).map((k) => `<button role="tab" class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${t(TABS[k])}</button>`).join('')}
     </nav>
-    ${!S.loaded ? '<div class="card empty">Loading on-chain data…</div>' : S.tab === 'track' ? trackView() : S.tab === 'analyst' ? analystView(m) : S.tab === 'follower' ? followerView() : keeperView()}
-    <details class="logbox"><summary>Activity log <span class="muted">(${S.log.length})</span></summary>
-      <div class="log">${S.log.map((l) => `<div class="${l.k ?? ''}"><span class="t">${l.t}</span>${esc(l.m)}</div>`).join('') || '<div class="muted">Nothing yet</div>'}</div></details>
-    <footer>
-      <span>Confidential Signals · DecFreedom · BNB Privacy Hackathon, Zama track</span>
-      <a class="mono" href="${EXPLORER}/address/${SIGNALS}" target="_blank" rel="noopener">contract ${short(SIGNALS)}</a>
-      <a class="mono" href="${EXPLORER}/address/${TOKEN}" target="_blank" rel="noopener">cUSDt ${short(TOKEN)}</a>
-      <a href="https://github.com/CyberSecureAID/decfreedom-confidential-signals" target="_blank" rel="noopener">Source & docs</a>
-    </footer>
+    ${!S.loaded ? `<div class="card empty">${t('Loading on-chain data…')}</div>` : S.tab === 'track' ? trackView() : S.tab === 'analyst' ? analystView(m) : S.tab === 'follower' ? followerView() : keeperView()}
+    <details class="logbox"><summary>${t('Activity log')} <span class="muted">(${S.log.length})</span></summary>
+      <div class="log">${S.log.map((l) => `<div class="${l.k ?? ''}"><span class="t">${l.t}</span>${esc(l.m)}</div>`).join('') || `<div class="muted">${t('Nothing yet')}</div>`}</div></details>
+    ${footer()}
     ${S.welcome ? welcome() : ''}
     ${S.toast ? `<div class="toast ${S.toast.k}">${esc(S.toast.m)}</div>` : ''}
     ${S.busy ? `<div class="busy"><span class="spin"></span>${esc(S.busy)}…</div>` : ''}`;
@@ -299,23 +327,46 @@ function render() {
 }
 
 function walletPill() {
-  if (!S.account) return `<button class="btn solid" data-act="connect">${S.hasWallet ? 'Connect wallet' : 'Install MetaMask'}</button>`;
+  if (!S.account) return `<button class="btn solid" data-act="connect">${S.hasWallet ? t('Connect wallet') : t('Install MetaMask')}</button>`;
   const net = onChain()
     ? `<span class="pill"><span class="dot"></span>BSC Testnet${S.balance !== undefined ? ` · ${(Number(S.balance) / 1e18).toFixed(3)} tBNB` : ''}</span>`
-    : `<button class="pill warn" data-act="switch" title="Click to switch"><span class="dot"></span>Wrong network · switch</button>`;
+    : `<button class="pill warn" data-act="switch" title="Click to switch"><span class="dot"></span>${t('Wrong network · switch')}</button>`;
   const h = parseInt(S.account.slice(2, 8), 16);
   const fox = `<span class="idn" style="background:conic-gradient(from ${h % 360}deg, hsl(${h % 360} 70% 55%), hsl(${(h * 7) % 360} 70% 45%), hsl(${h % 360} 70% 55%))"></span>`;
   return `${net}<span class="pill acct" title="${S.account}">${fox}${short(S.account)}</span>`;
 }
 
+function footer() {
+  return `<footer class="ft">
+    <div class="ft-grid">
+      <div class="ft-brand"><img src="${BASE}logo.png" alt="DecFreedom" width="44" height="37"><div><b>Confidential Signals</b><p>${t('Confidential Signals is the confidential layer of DecFreedom, a non-custodial crypto platform on BNB Smart Chain. Built for the BNB Privacy Hackathon, Zama track.')}</p></div></div>
+      <div><h4>${t('Verify on-chain')}</h4>
+        <a class="mono" href="${EXPLORER}/address/${SIGNALS}" target="_blank" rel="noopener">${t('Contract')} · ${short(SIGNALS)}</a>
+        <a class="mono" href="${EXPLORER}/address/${TOKEN}" target="_blank" rel="noopener">${t('Payment token (ERC-7984)')} · ${short(TOKEN)}</a>
+        <a class="mono" href="${EXPLORER}/address/${CFG.DemoFeed}" target="_blank" rel="noopener">${t('Demo feed')} · ${short(CFG.DemoFeed)}</a></div>
+      <div><h4>${t('Product')}</h4>
+        <a href="https://github.com/CyberSecureAID/decfreedom-confidential-signals" target="_blank" rel="noopener">${t('Source code & docs')}</a>
+        <a href="https://github.com/CyberSecureAID/decfreedom-confidential-signals/blob/main/CONFIDENTIALITY.md" target="_blank" rel="noopener">${t('Confidentiality design')}</a>
+        <a href="${DECFREEDOM}" target="_blank" rel="noopener">${t('DecFreedom platform')}</a>
+        <a href="${DECFREEDOM}/signals.html" target="_blank" rel="noopener">${t('Live Signals on DecFreedom')}</a></div>
+      <div><h4>${t('Built with')}</h4>
+        <a href="https://www.zama.ai" target="_blank" rel="noopener">Zama Protocol · FHEVM</a>
+        <a href="https://www.bnbchain.org" target="_blank" rel="noopener">BNB Smart Chain</a>
+        <a href="https://chain.link" target="_blank" rel="noopener">Chainlink Data Feeds</a>
+        <a href="https://docs.openzeppelin.com/confidential-contracts" target="_blank" rel="noopener">OpenZeppelin ERC-7984</a></div>
+    </div>
+    <div class="ft-bottom"><span>© ${new Date().getFullYear()} DecFreedom · ${t('Testnet only. Test tokens have no value.')}</span>
+      <span class="lang"><span class="muted">${t('Language')}</span> <button class="${lang === 'en' ? 'on' : ''}" data-lang="en">EN</button><button class="${lang === 'es' ? 'on' : ''}" data-lang="es">ES</button></span></div>
+  </footer>`;
+}
+
 function topBar() {
   return `<header class="top">
-    <a class="brand" href="#track" data-tab="track"><span class="mark"><svg width="18" height="18" viewBox="0 0 32 32"><path d="M8 22 L14 12 L19 18 L24 9" fill="none" stroke="#E8B84B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-      <div>Confidential Signals<small>by DecFreedom · BNB Smart Chain testnet · Zama FHE</small></div></a>
+    <a class="brand" href="#track" data-tab="track"><img class="logo" src="${BASE}logo.png" alt="DecFreedom" width="40" height="34"><div>Confidential Signals<small>by DecFreedom · BNB Smart Chain testnet · Zama FHE</small></div></a>
     <span class="sp"></span>
     ${walletPill()}
     <button class="btn ghost sm" data-act="refresh" title="Refresh" ${S.busy ? 'disabled' : ''}>↻</button>
-    <button class="btn ghost sm" data-help title="What is this?">?</button>
+    <button class="btn ghost sm" data-help title="${t('Help')}">?</button>
   </header>`;
 }
 
@@ -324,14 +375,14 @@ function hero() {
   const wins = S.analysts.reduce((n, a) => n + a.wins, 0);
   return `<section class="hero">
     <div>
-      <h1>Verifiable track records, <em>without revealing the strategy</em>.</h1>
-      <p>Analysts publish signals whose entry, stop and target are encrypted with fully homomorphic encryption. Only paying followers can decrypt them. The contract settles each signal on the encrypted levels against a Chainlink price and publishes only the outcome, verified by the Zama KMS.</p>
+      <h1>${t('Verifiable track records, <em>without revealing the strategy</em>.')}</h1>
+      <p>${t('Analysts publish signals whose entry, stop and target are encrypted with fully homomorphic encryption. Only paying followers can decrypt them. The contract settles each signal on the encrypted levels against a Chainlink price and publishes only the outcome, verified by the Zama KMS.')}</p>
     </div>
     <div class="facts">
-      <div class="fact"><b>${S.signals.length}</b><span>signals on-chain</span></div>
-      <div class="fact"><b>${S.analysts.length}</b><span>analysts</span></div>
-      <div class="fact"><b>${settled ? Math.round((wins / settled) * 100) + '%' : '—'}</b><span>hit rate (settled)</span></div>
-      <div class="fact"><b>0</b><span>levels ever revealed publicly</span></div>
+      <div class="fact"><b>${S.signals.length}</b><span>${t('signals on-chain')}</span></div>
+      <div class="fact"><b>${S.analysts.length}</b><span>${t('analysts')}</span></div>
+      <div class="fact"><b>${settled ? Math.round((wins / settled) * 100) + '%' : '—'}</b><span>${t('hit rate (settled)')}</span></div>
+      <div class="fact"><b>0</b><span>${t('levels ever revealed publicly')}</span></div>
     </div>
   </section>`;
 }
@@ -340,68 +391,85 @@ function starter(m: Analyst | undefined) {
   const mine = S.signals.filter((s) => same(s.analyst, S.account));
   const anySub = S.analysts.some((a) => subActive(a.address));
   const step = (done: boolean, n: number, title: string, text: string, act: string) =>
-    `<div class="step ${done ? 'done' : ''}"><span class="n">${done ? '✓' : n}</span><div><b>${title}</b><p>${text}</p></div>${done || !act ? '' : `<button class="btn sm" data-tab="${act}">Go</button>`}</div>`;
+    `<div class="step ${done ? 'done' : ''}"><span class="n">${done ? '✓' : n}</span><div><b>${title}</b><p>${text}</p></div>${done || !act ? '' : `<button class="btn sm" data-tab="${act}">${t('Go')}</button>`}</div>`;
   return `<section class="starter">
     <div class="steps-row">
-      ${step(true, 1, 'Wallet connected', `${short(S.account!)} on BSC testnet`, '')}
-      ${step(!!m, 2, m ? `Registered as ${esc(m.name)}` : 'Register as analyst', m ? `${m.published} signals published` : 'Public name + monthly fee. One transaction.', 'analyst')}
-      ${step(mine.length > 0, 3, 'Publish a confidential signal', 'Entry, stop and target are encrypted in your browser.', 'analyst')}
-      ${step(anySub, 4, 'Follow an analyst', 'Pay in confidential cUSDt and decrypt their levels.', 'follower')}
+      ${step(true, 1, t('Wallet connected'), `${short(S.account!)} ${t('on BSC testnet')}`, '')}
+      ${step(!!m, 2, m ? `${t('Registered as')} ${esc(m.name)}` : t('Register as analyst'), m ? `${m.published} ${t('signals published')}` : t('Public name + monthly fee. One transaction.'), 'analyst')}
+      ${step(mine.length > 0, 3, t('Publish a confidential signal'), t('Entry, stop and target are encrypted in your browser.'), 'analyst')}
+      ${step(anySub, 4, t('Follow an analyst'), t('Pay in confidential cUSDt and decrypt their levels.'), 'follower')}
     </div>
   </section>`;
 }
 
 function welcome() {
   return `<div class="wl-bg"><div class="wl">
-    <div class="wl-mark"><svg width="26" height="26" viewBox="0 0 32 32"><path d="M8 22 L14 12 L19 18 L24 9" fill="none" stroke="#E8B84B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-    <h2>Trading signals you can verify, that nobody can copy.</h2>
-    <p>An analyst publishes a signal with its entry, stop and target <b>encrypted</b>. Followers who pay can decrypt it. When it expires, the contract checks the result against the Chainlink price <b>on the encrypted data</b> and publishes only win or loss. Everything runs on BNB Smart Chain testnet with test money.</p>
+    <img class="wl-logo" src="${BASE}logo.png" alt="DecFreedom" width="64" height="54">
+    <h2>${t('Trading signals you can verify, that nobody can copy.')}</h2>
+    <p>${t('An analyst publishes a signal with its entry, stop and target <b>encrypted</b>. Followers who pay can decrypt it. When it expires, the contract checks the result against the Chainlink price <b>on the encrypted data</b> and publishes only win or loss. Everything runs on BNB Smart Chain testnet with test money.')}</p>
+    <details class="wl-what"><summary>${t('What is a signal?')}</summary><p>${t('A signal is a trade idea with three prices: where to <b>enter</b>, where to cut the loss (<b>stop</b>) and where to take profit (<b>target</b>). Example: BNB long, enter at 850, stop 820, target 900. If the price reaches 900 before 820, the signal wins.')}</p></details>
     <div class="wl-roles">
-      <button class="wl-role" data-welcome="analyst"><b>I'm an analyst</b><span>Register and publish an encrypted signal</span></button>
-      <button class="wl-role" data-welcome="follower"><b>I'm a follower</b><span>Subscribe and decrypt an analyst's levels</span></button>
-      <button class="wl-role" data-welcome="track"><b>Just looking</b><span>See the public track record</span></button>
+      <button class="wl-role" data-welcome="analyst"><b>${t("I'm an analyst")}</b><span>${t('Register and publish an encrypted signal')}</span></button>
+      <button class="wl-role" data-welcome="follower"><b>${t("I'm a follower")}</b><span>${t("Subscribe and decrypt an analyst's levels")}</span></button>
+      <button class="wl-role" data-welcome="track"><b>${t('Just looking')}</b><span>${t('See the public track record')}</span></button>
     </div>
-    <p class="wl-foot">Built by DecFreedom on the Zama Protocol · BNB Privacy Hackathon</p>
+    <p class="wl-foot">${t('Built by DecFreedom on the Zama Protocol · BNB Privacy Hackathon')} · <button class="linkbtn" data-lang="${lang === 'en' ? 'es' : 'en'}">${lang === 'en' ? 'Español' : 'English'}</button></p>
   </div></div>`;
 }
 
 // ---- signal card
 function levelsBlock(s: Signal) {
   const c = S.clear[s.id.toString()];
-  if (c) return `<div class="lv clear"><span><i>Entry</i>${price(c.entry)}</span><span><i>Stop</i><b class="down">${price(c.stop)}</b></span><span><i>Target</i><b class="up">${price(c.target)}</b></span></div>`;
-  return `<div class="lv"><span><i>Entry</i>●●●●</span><span><i>Stop</i>●●●●</span><span><i>Target</i>●●●●</span><em>FHE-encrypted</em></div>`;
+  if (c) return `<div class="lv clear"><span><i>${t('Entry')}</i>${price(c.entry)}</span><span><i>${t('Stop')}</i><b class="down">${price(c.stop)}</b></span><span><i>${t('Target')}</i><b class="up">${price(c.target)}</b></span></div>`;
+  return `<div class="lv"><span><i>${t('Entry')}</i>●●●●</span><span><i>${t('Stop')}</i>●●●●</span><span><i>${t('Target')}</i>●●●●</span><em>${t('FHE-encrypted')}</em></div>`;
+}
+function chartBlock(s: Signal) {
+  const pair = PAIR_NAMES[s.pair] ?? '';
+  const c = S.clear[s.id.toString()];
+  const pts = pointsFor(pair, s.publishedAt, s.expiresAt, pokes[s.id.toString()] ?? []);
+  const lv = c ? { entry: Number(c.entry) / 1e8, stop: Number(c.stop) / 1e8, target: Number(c.target) / 1e8 } : undefined;
+  return `<div class="chart">${chartSVG(pts, lv, s.isLong, s.publishedAt, s.expiresAt, Number(s.lastPrice) / 1e8)}</div>`;
+}
+function coinLogo(pair: string) {
+  const u = COIN_LOGOS[pair];
+  return u ? `<img class="coin" src="${u}" alt="" width="22" height="22" loading="lazy">` : `<span class="coin demo">D</span>`;
+}
+function photo(a: { address: Address; name: string }, size = 40) {
+  const src = PHOTOS[a.address.toLowerCase()];
+  return src ? `<img class="av" src="${src}" alt="" width="${size}" height="${size}">` : `<div class="av">${esc(a.name.slice(0, 1).toUpperCase())}</div>`;
 }
 function timeline(s: Signal) {
   const expired = s.expiresAt * 1000 < Date.now();
   const steps = [
-    { t: 'Published', d: true, sub: when(s.publishedAt) },
-    { t: 'Open', d: s.status > 0 || expired, sub: s.status === 0 && !expired ? left(s.expiresAt) : 'window closed' },
-    { t: 'Sealed', d: s.status >= 1, sub: s.status >= 1 ? 'outcome → public' : 'after expiry' },
-    { t: 'Verified', d: s.status === 2, sub: s.status === 2 ? RESULT[s.result] : 'KMS proof' },
+    { t: t('Published'), d: true, sub: when(s.publishedAt) },
+    { t: t('Open'), d: s.status > 0 || expired, sub: s.status === 0 && !expired ? left(s.expiresAt) : t('window closed') },
+    { t: t('Sealed'), d: s.status >= 1, sub: s.status >= 1 ? t('outcome → public') : t('after expiry') },
+    { t: t('Verified'), d: s.status === 2, sub: s.status === 2 ? t(RESULT[s.result]) : t('KMS proof') },
   ];
   const cur = steps.findIndex((y) => !y.d);
   return `<ol class="tl">${steps.map((x, i) => `<li class="${x.d ? 'd' : ''} ${i === cur ? 'cur' : ''}"><b>${x.t}</b><span>${x.sub}</span></li>`).join('')}</ol>`;
 }
 function badge(s: Signal) {
-  if (s.status === 2) return `<span class="tag ${s.result === 1 ? 'win' : s.result === 2 || s.result === 4 ? 'loss' : ''}">${RESULT[s.result]}</span>`;
-  if (s.status === 1) return `<span class="tag open">Sealed · awaiting proof</span>`;
-  return s.expiresAt * 1000 < Date.now() ? `<span class="tag">Expired · seal pending</span>` : `<span class="tag open">Open · ${left(s.expiresAt)}</span>`;
+  if (s.status === 2) return `<span class="tag ${s.result === 1 ? 'win' : s.result === 2 || s.result === 4 ? 'loss' : ''}">${t(RESULT[s.result])}</span>`;
+  if (s.status === 1) return `<span class="tag open">${t('Sealed · awaiting proof')}</span>`;
+  return s.expiresAt * 1000 < Date.now() ? `<span class="tag">${t('Expired · seal pending')}</span>` : `<span class="tag open">${t('Open ·')} ${left(s.expiresAt)}</span>`;
 }
 function signalCard(s: Signal, actions: string) {
   const an = S.analysts.find((a) => same(a.address, s.analyst));
   const mine = same(s.analyst, S.account);
   return `<article class="sig">
     <header>
-      <div class="pair"><b>${esc(PAIR_NAMES[s.pair] ?? short(s.pair))}</b><span class="${s.isLong ? 'up' : 'down'}">${s.isLong ? 'LONG' : 'SHORT'}</span><span class="muted mono">#${s.id}</span></div>
+      <div class="pair">${coinLogo(PAIR_NAMES[s.pair] ?? '')}<b>${esc(PAIR_NAMES[s.pair] ?? short(s.pair))}</b><span class="${s.isLong ? 'up' : 'down'}">${s.isLong ? t('LONG') : t('SHORT')}</span><span class="muted mono">#${s.id}</span></div>
       ${badge(s)}
     </header>
-    <div class="who">${an ? esc(an.name) : short(s.analyst)}${mine ? ' <span class="tag you">you</span>' : ''} · <span class="muted">${ago(s.publishedAt)}</span> · <span class="muted">last price</span> <span class="mono">${price(s.lastPrice)}</span></div>
+    <div class="who">${an ? photo(an, 22) : ''}<span>${an ? esc(an.name) : short(s.analyst)}${mine ? ` <span class="tag you">${t('you')}</span>` : ''} · <span class="muted">${ago(s.publishedAt)}</span> · <span class="muted">${t('last price')}</span> <span class="mono">${price(s.lastPrice)}</span></span></div>
+    ${chartBlock(s)}
     ${levelsBlock(s)}
     ${timeline(s)}
-    <div class="acts">${actions}${s.status === 2 ? `<a class="btn ghost sm" href="${EXPLORER}/address/${SIGNALS}#events" target="_blank" rel="noopener">on-chain proof ↗</a>` : ''}</div>
+    <div class="acts">${actions}${s.status === 2 ? `<a class="btn ghost sm" href="${EXPLORER}/address/${SIGNALS}#events" target="_blank" rel="noopener">${t('on-chain proof ↗')}</a>` : ''}</div>
   </article>`;
 }
-const decryptBtn = (s: Signal) => (S.account ? `<button class="btn sm ${S.clear[s.id.toString()] ? 'ghost' : ''}" data-act="reveal" data-id="${s.id}" ${S.busy ? 'disabled' : ''}>${S.clear[s.id.toString()] ? 'Decrypted' : '🔓 Decrypt levels'}</button>` : '');
+const decryptBtn = (s: Signal) => (S.account ? `<button class="btn sm ${S.clear[s.id.toString()] ? 'ghost' : ''}" data-act="reveal" data-id="${s.id}" ${S.busy ? 'disabled' : ''}>${S.clear[s.id.toString()] ? t('Decrypted') : t('Decrypt levels')}</button>` : '');
 const list = (sigs: Signal[], acts: (s: Signal) => string, empty: string) => (sigs.length ? `<div class="sigs">${sigs.map((s) => signalCard(s, acts(s))).join('')}</div>` : `<div class="empty">${empty}</div>`);
 
 // ---- analyst card
@@ -414,101 +482,102 @@ function analystCard(a: Analyst, ctx: 'track' | 'follow') {
   const mine = same(a.address, S.account);
   return `<article class="an ${active ? 'subbed' : ''}">
     <div class="an-top">
-      <div class="av">${esc(a.name.slice(0, 1).toUpperCase())}</div>
-      <div class="an-id"><b>${esc(a.name)}</b>${mine ? ' <span class="tag you">you</span>' : ''}${a.active ? '' : ' <span class="tag">inactive</span>'}<div class="muted mono">${short(a.address)}</div></div>
-      <div class="an-hit ${settled ? (hit >= 50 ? 'up' : 'down') : 'muted'}">${settled ? hit + '%' : '—'}<small>hit rate</small></div>
+      ${photo(a)}
+      <div class="an-id"><b>${esc(a.name)}</b>${mine ? ` <span class="tag you">${t('you')}</span>` : ''}${a.active ? '' : ` <span class="tag">${t('inactive')}</span>`}<div class="muted mono">${short(a.address)}</div></div>
+      <div class="an-hit ${settled ? (hit >= 50 ? 'up' : 'down') : 'muted'}">${settled ? hit + '%' : '—'}<small>${t('hit rate')}</small></div>
     </div>
     <div class="bar"><i class="w" style="width:${(a.wins / tot) * 100}%"></i><i class="l" style="width:${(a.losses / tot) * 100}%"></i><i class="n" style="width:${(a.notFilled / tot) * 100}%"></i></div>
-    <div class="an-stats"><span><b>${a.published}</b>published</span><span><b class="up">${a.wins}</b>wins</span><span><b class="down">${a.losses}</b>losses</span><span><b>${a.notFilled}</b>unfilled</span>${a.invalid ? `<span><b class="down">${a.invalid}</b>invalid</span>` : ''}<span><b>${formatUnits(a.fee, 6)}</b>cUSDt / 30 d</span></div>
+    <div class="an-stats"><span><b>${a.published}</b>${t('published')}</span><span><b class="up">${a.wins}</b>${t('wins')}</span><span><b class="down">${a.losses}</b>${t('losses')}</span><span><b>${a.notFilled}</b>${t('unfilled')}</span>${a.invalid ? `<span><b class="down">${a.invalid}</b>${t('invalid')}</span>` : ''}<span><b>${formatUnits(a.fee, 6)}</b>cUSDt / 30 d</span></div>
     ${ctx === 'follow' && !mine ? `<div class="acts">
-      ${active ? `<span class="tag ${sub?.paid === false ? 'loss' : 'win'}">Subscribed until ${when(sub!.until)}${sub?.paid === true ? ' · paid' : sub?.paid === false ? ' · NOT paid' : ''}</span>
-        ${sub?.paid === undefined ? `<button class="btn ghost sm" data-act="checkPaid" data-a="${a.address}" ${S.busy ? 'disabled' : ''}>Verify payment</button>` : ''}` : ''}
-      <button class="btn sm ${active ? 'ghost' : 'solid'}" data-act="subscribe" data-a="${a.address}" ${S.busy || !S.account ? 'disabled' : ''}>${active ? 'Renew' : 'Subscribe'} · ${formatUnits(a.fee, 6)} cUSDt</button>
+      ${active ? `<span class="tag ${sub?.paid === false ? 'loss' : 'win'}">${t('Subscribed until')} ${when(sub!.until)}${sub?.paid === true ? ` · ${t('paid')}` : sub?.paid === false ? ` · ${t('NOT paid')}` : ''}</span>
+        ${sub?.paid === undefined ? `<button class="btn ghost sm" data-act="checkPaid" data-a="${a.address}" ${S.busy ? 'disabled' : ''}>${t('Verify payment')}</button>` : ''}` : ''}
+      <button class="btn sm ${active ? 'ghost' : 'solid'}" data-act="subscribe" data-a="${a.address}" ${S.busy || !S.account ? 'disabled' : ''}>${active ? t('Renew') : t('Subscribe')} · ${formatUnits(a.fee, 6)} cUSDt</button>
     </div>` : ''}
-    ${ctx === 'track' ? `<div class="acts"><button class="btn ghost sm" data-open="${a.address}">${same(S.openAnalyst, a.address) ? 'Hide history' : 'Signal history'}</button>${!mine && S.account ? `<button class="btn ghost sm" data-tab="follower">Follow</button>` : ''}</div>` : ''}
-    ${ctx === 'track' && same(S.openAnalyst, a.address) ? list(S.signals.filter((s) => same(s.analyst, a.address)), decryptBtn, 'No signals yet.') : ''}
+    ${ctx === 'track' ? `<div class="acts"><button class="btn ghost sm" data-open="${a.address}">${same(S.openAnalyst, a.address) ? t('Hide history') : t('Signal history')}</button>${!mine && S.account ? `<button class="btn ghost sm" data-tab="follower">${t('Follow')}</button>` : ''}</div>` : ''}
+    ${ctx === 'track' && same(S.openAnalyst, a.address) ? list(S.signals.filter((s) => same(s.analyst, a.address)), decryptBtn, t('No signals yet.')) : ''}
   </article>`;
 }
 
 // ---- views
 function trackView() {
-  return `<section class="grid two">${S.analysts.map((a) => analystCard(a, 'track')).join('') || '<div class="card empty">No analysts yet. Be the first: Publish tab.</div>'}</section>
-    <section class="card" style="margin-top:14px"><h3>All signals</h3><p class="sub">Every signal is a public fact; its levels are not. Outcomes appear only after the Zama KMS proof is verified on-chain.</p>
-    ${list(S.signals, decryptBtn, 'No signals yet.')}</section>`;
+  return `<section class="grid two">${S.analysts.map((a) => analystCard(a, 'track')).join('') || `<div class="card empty">${t('No analysts yet. Be the first: Publish tab.')}</div>`}</section>
+    <section class="card" style="margin-top:14px"><h3>${t('All signals')}</h3><p class="sub">${t('Every signal is a public fact; its levels are not. Outcomes appear only after the Zama KMS proof is verified on-chain.')}</p>
+    ${list(S.signals, decryptBtn, t('No signals yet.'))}</section>`;
 }
 
 function analystView(m: Analyst | undefined) {
   const f = S.form;
   const mine = S.signals.filter((s) => same(s.analyst, S.account));
-  const gate = !S.account ? `<div class="gate"><p>Connect your wallet to publish.</p><button class="btn solid" data-act="connect">Connect wallet</button></div>` : !onChain() ? `<div class="gate"><p>Switch to BNB Smart Chain Testnet.</p><button class="btn solid" data-act="switch">Switch network</button></div>` : '';
+  const gate = !S.account ? `<div class="gate"><p>${t('Connect your wallet to publish.')}</p><button class="btn solid" data-act="connect">${t('Connect wallet')}</button></div>` : !onChain() ? `<div class="gate"><p>${t('Switch to BNB Smart Chain Testnet.')}</p><button class="btn solid" data-act="switch">${t('Switch network')}</button></div>` : '';
   return `${gate}<section class="grid two">
     <div class="card">
-      ${m ? `<h3>${esc(m.name)}</h3><p class="sub">Registered analyst · fee ${formatUnits(m.fee, 6)} cUSDt / 30 days · ${m.published} published</p>
-        <div class="an-stats"><span><b class="up">${m.wins}</b>wins</span><span><b class="down">${m.losses}</b>losses</span><span><b>${m.notFilled}</b>unfilled</span></div>`
-      : `<h3>1 · Register as analyst</h3><p class="sub">Your name and fee are public. Your signals never are.</p>
-        <div class="fields"><div class="field"><label>Public name</label><input data-reg="name" value="${esc(S.reg.name)}" placeholder="Helios" maxlength="32"></div>
-        <div class="field"><label>Fee (cUSDt / 30 days)</label><input data-reg="fee" value="${esc(S.reg.fee)}" inputmode="decimal"></div></div>
-        <button class="btn solid" data-act="register" ${S.busy || !S.account || !onChain() ? 'disabled' : ''}>Register</button>`}
+      ${m ? `<div class="an-top">${photo(m)}<div class="an-id"><b>${esc(m.name)}</b><div class="muted">${t('Registered analyst')} · ${t('fee')} ${formatUnits(m.fee, 6)} cUSDt / 30 ${t('days')}</div></div></div>
+        <div class="an-stats"><span><b>${m.published}</b>${t('published')}</span><span><b class="up">${m.wins}</b>${t('wins')}</span><span><b class="down">${m.losses}</b>${t('losses')}</span><span><b>${m.notFilled}</b>${t('unfilled')}</span></div>`
+      : `<h3>${t('1 · Register as analyst')}</h3><p class="sub">${t('Your name and fee are public. Your signals never are.')}</p>
+        <div class="fields"><div class="field"><label>${t('Public name')}</label><input data-reg="name" value="${esc(S.reg.name)}" placeholder="Atlas" maxlength="32"></div>
+        <div class="field"><label>${t('Fee (cUSDt / 30 days)')}</label><input data-reg="fee" value="${esc(S.reg.fee)}" inputmode="decimal"></div></div>
+        <button class="btn solid" data-act="register" ${S.busy || !S.account || !onChain() ? 'disabled' : ''}>${t('Register')}</button>`}
     </div>
     <div class="card">
-      <h3>${m ? 'Publish a confidential signal' : '2 · Publish a confidential signal'}</h3>
-      <p class="sub">Prices in USD. The levels are encrypted in your browser before they leave it; the contract checks their consistency on ciphertexts and stores only handles.</p>
+      <h3>${m ? t('Publish a confidential signal') : t('2 · Publish a confidential signal')}</h3>
+      <p class="sub">${t('Prices in USD. The levels are encrypted in your browser before they leave it; the contract checks their consistency on ciphertexts and stores only handles.')}</p>
+      <details class="what"><summary>${t('What is a signal?')}</summary><p>${t('A signal is a trade idea with three prices: where to <b>enter</b>, where to cut the loss (<b>stop</b>) and where to take profit (<b>target</b>). Example: BNB long, enter at 850, stop 820, target 900. If the price reaches 900 before 820, the signal wins.')}</p></details>
       <div class="fields">
-        <div class="field"><label>Pair</label><select data-form="pair">${Object.keys(CFG.pairs).map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
-        <div class="field"><label>Direction</label><div class="seg"><button data-dir="1" class="long ${f.isLong ? 'on' : ''}">LONG</button><button data-dir="0" class="short ${!f.isLong ? 'on' : ''}">SHORT</button></div></div>
-        <div class="field"><label>Expires in (hours)</label><input data-form="hours" value="${esc(f.hours)}" inputmode="decimal"></div>
+        <div class="field"><label>${t('Pair')}</label><select data-form="pair">${Object.keys(CFG.pairs).map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
+        <div class="field"><label>${t('Direction')}</label><div class="seg"><button data-dir="1" class="long ${f.isLong ? 'on' : ''}">${t('LONG')}</button><button data-dir="0" class="short ${!f.isLong ? 'on' : ''}">${t('SHORT')}</button></div></div>
+        <div class="field"><label>${t('Expires in (hours)')}</label><input data-form="hours" value="${esc(f.hours)}" inputmode="decimal"></div>
       </div>
       <div class="fields">
-        <div class="field"><label>Entry</label><input data-form="entry" value="${esc(f.entry)}" placeholder="e.g. 612.50" inputmode="decimal"></div>
-        <div class="field"><label>Stop</label><input data-form="stop" value="${esc(f.stop)}" placeholder="${f.isLong ? 'below entry' : 'above entry'}" inputmode="decimal"></div>
-        <div class="field"><label>Target</label><input data-form="target" value="${esc(f.target)}" placeholder="${f.isLong ? 'above entry' : 'below entry'}" inputmode="decimal"></div>
+        <div class="field"><label>${t('Entry')}</label><input data-form="entry" value="${esc(f.entry)}" placeholder="${t('e.g. 612.50')}" inputmode="decimal"></div>
+        <div class="field"><label>${t('Stop')}</label><input data-form="stop" value="${esc(f.stop)}" placeholder="${f.isLong ? t('below entry') : t('above entry')}" inputmode="decimal"></div>
+        <div class="field"><label>${t('Target')}</label><input data-form="target" value="${esc(f.target)}" placeholder="${f.isLong ? t('above entry') : t('below entry')}" inputmode="decimal"></div>
       </div>
-      <button class="btn solid" data-act="publish" ${S.busy || !m ? 'disabled' : ''}>🔒 Encrypt & publish</button>
-      ${!m ? '<p class="note">Register first (left).</p>' : '<p class="note">Encryption happens locally with no prompt; MetaMask asks once to send the transaction.</p>'}
+      <button class="btn solid" data-act="publish" ${S.busy || !m ? 'disabled' : ''}>${t('Encrypt & publish')}</button>
+      ${!m ? `<p class="note">${t('Register first (left).')}</p>` : `<p class="note">${t('Encryption happens locally with no prompt; MetaMask asks once to send the transaction.')}</p>`}
     </div>
   </section>
-  <section class="card" style="margin-top:14px"><h3>My signals</h3><p class="sub">You can always decrypt your own levels and close a signal early.</p>
-    ${list(mine, (s) => `${decryptBtn(s)}${s.status === 0 ? `<button class="btn ghost sm" data-act="seal" data-id="${s.id}" ${S.busy ? 'disabled' : ''}>Close now</button>` : ''}`, S.account ? 'You have not published yet.' : 'Connect your wallet to see your signals.')}</section>`;
+  <section class="card" style="margin-top:14px"><h3>${t('My signals')}</h3><p class="sub">${t('You can always decrypt your own levels and close a signal early.')}</p>
+    ${list(mine, (s) => `${decryptBtn(s)}${s.status === 0 ? `<button class="btn ghost sm" data-act="seal" data-id="${s.id}" ${S.busy ? 'disabled' : ''}>${t('Close now')}</button>` : ''}`, S.account ? t('You have not published yet.') : t('Connect your wallet to see your signals.'))}</section>`;
 }
 
 function followerView() {
   const subbed = S.analysts.filter((a) => subActive(a.address));
   const followed = S.signals.filter((s) => subbed.some((a) => same(a.address, s.analyst)));
   return `<section class="card howto">
-    <div><h3>Follow an analyst</h3><p class="sub">Three steps, all on testnet with test money.</p></div>
+    <div><h3>${t('Follow an analyst')}</h3><p class="sub">${t('Three steps, all on testnet with test money.')}</p></div>
     <ol class="steps">
-      <li><b>Get test tokens.</b> cUSDt is an ERC-7984 confidential token: even balances are encrypted. <button class="btn ghost sm" data-act="faucet" ${S.busy || !S.account ? 'disabled' : ''}>Faucet · 1,000 cUSDt</button></li>
-      <li><b>Subscribe.</b> Two prompts: allow the contract to charge once, then pay. The amount moved is encrypted; the contract keeps an encrypted <i>paid</i> flag.</li>
-      <li><b>Decrypt.</b> Open any signal of that analyst and press <b>Decrypt levels</b>. You sign one permit per session; the KMS re-encrypts the levels for your browser only.</li>
+      <li><b>${t('Get test tokens.')}</b> ${t('cUSDt is an ERC-7984 confidential token: even balances are encrypted.')} <button class="btn ghost sm" data-act="faucet" ${S.busy || !S.account ? 'disabled' : ''}>${t('Faucet · 1,000 cUSDt')}</button></li>
+      <li><b>${t('Subscribe.')}</b> ${t('Two prompts: allow the contract to charge once, then pay. The amount moved is encrypted; the contract keeps an encrypted <i>paid</i> flag.')}</li>
+      <li><b>${t('Decrypt.')}</b> ${t('Open any signal of that analyst and press <b>Decrypt levels</b>. You sign one permit per session; the KMS re-encrypts the levels for your browser only.')}</li>
     </ol></section>
-    <h3 class="h">Analysts</h3>
-    <section class="grid two">${S.analysts.map((a) => analystCard(a, 'follow')).join('') || '<div class="card empty">No analysts yet.</div>'}</section>
-    <h3 class="h">${subbed.length ? 'Signals from analysts you follow' : 'All signals'}</h3>
-    <p class="sub">Without a paid subscription the decryption returns zeros, never the levels.</p>
-    ${list(subbed.length ? followed : S.signals, decryptBtn, 'Nothing yet.')}`;
+    <h3 class="h">${t('Analysts')}</h3>
+    <section class="grid two">${S.analysts.map((a) => analystCard(a, 'follow')).join('') || `<div class="card empty">${t('No analysts yet.')}</div>`}</section>
+    <h3 class="h">${subbed.length ? t('Signals from analysts you follow') : t('All signals')}</h3>
+    <p class="sub">${t('Without a paid subscription the decryption returns zeros, never the levels.')}</p>
+    ${list(subbed.length ? followed : S.signals, decryptBtn, t('Nothing yet.'))}`;
 }
 
 function keeperView() {
   const pending = S.signals.filter((s) => s.status !== 2);
   const isFeedOwner = same(S.feedOwner, S.account);
   return `<section class="grid two">
-    <div class="card"><h3>How settlement works</h3>
+    <div class="card"><h3>${t('How settlement works')}</h3>
       <ol class="steps">
-        <li><b>Poke.</b> Anyone pushes the latest Chainlink price into a signal. The contract updates the encrypted <i>filled / target / stop</i> flags over the price range since the previous poke.</li>
-        <li><b>Seal.</b> After expiry (or earlier, by the analyst) the encrypted outcome is computed and marked publicly decryptable.</li>
-        <li><b>Finalize.</b> The KMS decryption and its signatures are submitted; <code>FHE.checkSignatures</code> verifies them on-chain and the score updates.</li>
+        <li><b>${t('Poke.')}</b> ${t('Anyone pushes the latest Chainlink price into a signal. The contract updates the encrypted <i>filled / target / stop</i> flags over the price range since the previous poke.')}</li>
+        <li><b>${t('Seal.')}</b> ${t('After expiry (or earlier, by the analyst) the encrypted outcome is computed and marked publicly decryptable.')}</li>
+        <li><b>${t('Finalize.')}</b> ${t('The KMS decryption and its signatures are submitted; <code>FHE.checkSignatures</code> verifies them on-chain and the score updates.')}</li>
       </ol>
-      <p class="note">A permissionless keeper (GitHub Actions, every 10 min) does this automatically. The buttons below let anyone do it by hand.</p></div>
-    <div class="card"><h3>DEMO/USD feed</h3><p class="sub">Owner-settable mock feed for live demos. BNB, BTC and ETH use real Chainlink aggregators on BSC testnet.</p>
-      <div class="row"><div class="field"><label>New price (USD)</label><input data-demo value="${esc(S.demoPrice)}" placeholder="104.50" inputmode="decimal"></div>
-      <button class="btn" data-act="demoPrice" style="margin-top:18px" ${S.busy || !isFeedOwner ? 'disabled' : ''}>Set price</button></div>
-      <p class="note">${isFeedOwner ? 'You own the demo feed.' : 'Only the demo-feed owner can set it. Anyone can poke.'}</p></div>
+      <p class="note">${t('A permissionless keeper (GitHub Actions, every 10 min) does this automatically. The buttons below let anyone do it by hand.')}</p></div>
+    <div class="card"><h3>${t('DEMO/USD feed')}</h3><p class="sub">${t('Owner-settable mock feed for live demos. BNB, BTC and ETH use real Chainlink aggregators on BSC testnet.')}</p>
+      <div class="row"><div class="field"><label>${t('New price (USD)')}</label><input data-demo value="${esc(S.demoPrice)}" placeholder="104.50" inputmode="decimal"></div>
+      <button class="btn" data-act="demoPrice" style="margin-top:18px" ${S.busy || !isFeedOwner ? 'disabled' : ''}>${t('Set price')}</button></div>
+      <p class="note">${isFeedOwner ? t('You own the demo feed.') : t('Only the demo-feed owner can set it. Anyone can poke.')}</p></div>
   </section>
-  <h3 class="h">Pending settlement</h3>
+  <h3 class="h">${t('Pending settlement')}</h3>
   ${list(pending, (s) => `
-      ${s.status === 0 && s.expiresAt * 1000 > Date.now() ? `<button class="btn ghost sm" data-act="poke" data-id="${s.id}" ${S.busy || !S.account ? 'disabled' : ''}>Poke</button>` : ''}
-      ${s.status === 0 ? `<button class="btn ghost sm" data-act="seal" data-id="${s.id}" ${S.busy || !S.account ? 'disabled' : ''}>Seal</button>` : ''}
-      ${s.status === 1 ? `<button class="btn sm solid" data-act="finalize" data-id="${s.id}" ${S.busy || !S.account ? 'disabled' : ''}>Finalize with KMS proof</button>` : ''}`, 'Everything is settled.')}`;
+      ${s.status === 0 && s.expiresAt * 1000 > Date.now() ? `<button class="btn ghost sm" data-act="poke" data-id="${s.id}" ${S.busy || !S.account ? 'disabled' : ''}>${t('Poke')}</button>` : ''}
+      ${s.status === 0 ? `<button class="btn ghost sm" data-act="seal" data-id="${s.id}" ${S.busy || !S.account ? 'disabled' : ''}>${t('Seal')}</button>` : ''}
+      ${s.status === 1 ? `<button class="btn sm solid" data-act="finalize" data-id="${s.id}" ${S.busy || !S.account ? 'disabled' : ''}>${t('Finalize with KMS proof')}</button>` : ''}`, t('Everything is settled.'))}`;
 }
 
 // ------------------------------------------------------------------ events
@@ -524,6 +593,7 @@ function bind() {
     S.tab = b.dataset.welcome as Tab; location.hash = S.tab; render();
     if (S.tab !== 'track' && !S.account) void run('Connecting', connect);
   }));
+  document.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => (b.onclick = () => { setLang(b.dataset.lang as 'en' | 'es'); render(); }));
   const help = document.querySelector<HTMLElement>('[data-help]');
   if (help) help.onclick = () => { S.welcome = true; render(); };
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => { S.openAnalyst = same(S.openAnalyst, b.dataset.open) ? undefined : (b.dataset.open as Address); render(); }));
@@ -552,6 +622,8 @@ function bind() {
   });
 }
 
+document.documentElement.lang = lang;
+onChartData(() => { if (!S.busy) render(); });
 render();
 void detectWallet().then(refresh).catch(fail);
 window.setInterval(() => { if (!S.busy && !document.activeElement?.matches('input')) render(); }, 30000);

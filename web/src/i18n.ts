@@ -1,0 +1,108 @@
+// Minimal i18n: English is the source text; Spanish is looked up by the English string.
+export type Lang = 'en' | 'es';
+export let lang: Lang = (localStorage.getItem('cs-lang') as Lang) || (navigator.language.startsWith('es') ? 'es' : 'en');
+export function setLang(l: Lang) { lang = l; localStorage.setItem('cs-lang', l); document.documentElement.lang = l; }
+
+const ES: Record<string, string> = {
+  'Track record': 'Historial',
+  'Publish': 'Publicar',
+  'Follow': 'Seguir',
+  'Settlement': 'Liquidación',
+  'Connect wallet': 'Conectar wallet',
+  'Install MetaMask': 'Instalar MetaMask',
+  'Wrong network · switch': 'Red incorrecta · cambiar',
+  'Refresh': 'Actualizar',
+  'Verifiable track records, <em>without revealing the strategy</em>.': 'Historiales verificables, <em>sin revelar la estrategia</em>.',
+  'Analysts publish signals whose entry, stop and target are encrypted with fully homomorphic encryption. Only paying followers can decrypt them. The contract settles each signal on the encrypted levels against a Chainlink price and publishes only the outcome, verified by the Zama KMS.':
+    'Los analistas publican señales cuya entrada, stop y objetivo van cifrados con cifrado homomórfico. Solo los seguidores que pagan pueden descifrarlos. El contrato liquida cada señal sobre los niveles cifrados contra el precio de Chainlink y publica solo el resultado, verificado por el KMS de Zama.',
+  'signals on-chain': 'señales en cadena',
+  'analysts': 'analistas',
+  'hit rate (settled)': 'acierto (liquidadas)',
+  'levels ever revealed publicly': 'niveles revelados públicamente',
+  // welcome
+  'Trading signals you can verify, that nobody can copy.': 'Señales de trading que puedes verificar y nadie puede copiar.',
+  'An analyst publishes a signal with its entry, stop and target <b>encrypted</b>. Followers who pay can decrypt it. When it expires, the contract checks the result against the Chainlink price <b>on the encrypted data</b> and publishes only win or loss. Everything runs on BNB Smart Chain testnet with test money.':
+    'Un analista publica una señal con su entrada, stop y objetivo <b>cifrados</b>. Los seguidores que pagan pueden descifrarla. Al vencer, el contrato comprueba el resultado contra el precio de Chainlink <b>sobre los datos cifrados</b> y publica solo si ganó o perdió. Todo corre en la testnet de BNB Smart Chain con dinero de prueba.',
+  "I'm an analyst": 'Soy analista',
+  'Register and publish an encrypted signal': 'Regístrate y publica una señal cifrada',
+  "I'm a follower": 'Soy seguidor',
+  "Subscribe and decrypt an analyst's levels": 'Suscríbete y descifra los niveles de un analista',
+  'Just looking': 'Solo mirar',
+  'See the public track record': 'Ver el historial público',
+  'Built by DecFreedom on the Zama Protocol · BNB Privacy Hackathon': 'Hecho por DecFreedom sobre el protocolo de Zama · BNB Privacy Hackathon',
+  'What is a signal?': '¿Qué es una señal?',
+  'A signal is a trade idea with three prices: where to <b>enter</b>, where to cut the loss (<b>stop</b>) and where to take profit (<b>target</b>). Example: BNB long, enter at 850, stop 820, target 900. If the price reaches 900 before 820, the signal wins.':
+    'Una señal es una idea de operación con tres precios: dónde <b>entrar</b>, dónde cortar la pérdida (<b>stop</b>) y dónde tomar ganancia (<b>objetivo</b>). Ejemplo: BNB en largo, entrar en 850, stop 820, objetivo 900. Si el precio llega a 900 antes que a 820, la señal gana.',
+  // starter
+  'Wallet connected': 'Wallet conectada',
+  'on BSC testnet': 'en BSC testnet',
+  'Register as analyst': 'Registrarte como analista',
+  'Registered as': 'Registrado como',
+  'signals published': 'señales publicadas',
+  'Public name + monthly fee. One transaction.': 'Nombre público y cuota mensual. Una transacción.',
+  'Publish a confidential signal': 'Publicar una señal confidencial',
+  'Entry, stop and target are encrypted in your browser.': 'Entrada, stop y objetivo se cifran en tu navegador.',
+  'Follow an analyst': 'Seguir a un analista',
+  'Pay in confidential cUSDt and decrypt their levels.': 'Paga en cUSDt confidencial y descifra sus niveles.',
+  'Go': 'Ir',
+  // cards
+  'FHE-encrypted': 'Cifrado con FHE',
+  'Entry': 'Entrada', 'Stop': 'Stop', 'Target': 'Objetivo',
+  'Published': 'Publicada', 'Open': 'Abierta', 'Sealed': 'Sellada', 'Verified': 'Verificada',
+  'window closed': 'ventana cerrada', 'outcome → public': 'resultado → público', 'after expiry': 'al vencer', 'KMS proof': 'prueba KMS',
+  'Pending': 'Pendiente', 'Win': 'Ganada', 'Loss': 'Perdida', 'Not filled': 'Sin llenar', 'Invalid': 'Inválida',
+  'Sealed · awaiting proof': 'Sellada · esperando prueba', 'Expired · seal pending': 'Vencida · falta sellar', 'Open ·': 'Abierta ·',
+  'expired': 'vencida', 'min left': 'min restantes', 'h left': 'h restantes', 'd left': 'd restantes',
+  'min ago': 'min', 'h ago': 'h', 'd ago': 'd',
+  'last price': 'último precio', 'you': 'tú', 'inactive': 'inactivo',
+  'Decrypt levels': 'Descifrar niveles', 'Decrypted': 'Descifrado', 'on-chain proof ↗': 'prueba en cadena ↗',
+  'hit rate': 'acierto', 'published': 'publicadas', 'wins': 'ganadas', 'losses': 'perdidas', 'unfilled': 'sin llenar', 'invalid': 'inválidas',
+  'Signal history': 'Historial de señales', 'Hide history': 'Ocultar historial',
+  'Subscribed until': 'Suscrito hasta', 'paid': 'pagado', 'NOT paid': 'NO pagado', 'Verify payment': 'Verificar pago', 'Renew': 'Renovar', 'Subscribe': 'Suscribirse',
+  'LONG': 'LARGO', 'SHORT': 'CORTO',
+  'No signals yet.': 'Aún no hay señales.', 'No analysts yet.': 'Aún no hay analistas.', 'Nothing yet.': 'Nada todavía.',
+  'No analysts yet. Be the first: Publish tab.': 'Aún no hay analistas. Sé el primero: pestaña Publicar.',
+  'All signals': 'Todas las señales',
+  'Every signal is a public fact; its levels are not. Outcomes appear only after the Zama KMS proof is verified on-chain.': 'Cada señal es un hecho público; sus niveles no. Los resultados aparecen solo cuando la prueba del KMS de Zama se verifica en cadena.',
+  // analyst view
+  'Connect your wallet to publish.': 'Conecta tu wallet para publicar.', 'Switch to BNB Smart Chain Testnet.': 'Cambia a BNB Smart Chain Testnet.', 'Switch network': 'Cambiar de red',
+  '1 · Register as analyst': '1 · Regístrate como analista', 'Your name and fee are public. Your signals never are.': 'Tu nombre y tu cuota son públicos. Tus señales nunca.',
+  'Public name': 'Nombre público', 'Fee (cUSDt / 30 days)': 'Cuota (cUSDt / 30 días)', 'Register': 'Registrarme',
+  'Registered analyst': 'Analista registrado', 'fee': 'cuota', 'days': 'días',
+  '2 · Publish a confidential signal': '2 · Publica una señal confidencial',
+  'Prices in USD. The levels are encrypted in your browser before they leave it; the contract checks their consistency on ciphertexts and stores only handles.': 'Precios en USD. Los niveles se cifran en tu navegador antes de salir de él; el contrato comprueba su coherencia sobre los cifrados y guarda solo referencias.',
+  'Pair': 'Par', 'Direction': 'Dirección', 'Expires in (hours)': 'Vence en (horas)',
+  'e.g. 612.50': 'p. ej. 612.50', 'below entry': 'bajo la entrada', 'above entry': 'sobre la entrada',
+  'Encrypt & publish': 'Cifrar y publicar', 'Register first (left).': 'Regístrate primero (izquierda).',
+  'Encryption happens locally with no prompt; MetaMask asks once to send the transaction.': 'El cifrado ocurre en local sin avisos; MetaMask pide confirmar una sola transacción.',
+  'My signals': 'Mis señales', 'You can always decrypt your own levels and close a signal early.': 'Siempre puedes descifrar tus propios niveles y cerrar una señal antes de tiempo.',
+  'Close now': 'Cerrar ahora', 'You have not published yet.': 'Aún no has publicado.', 'Connect your wallet to see your signals.': 'Conecta tu wallet para ver tus señales.',
+  'Current price': 'Precio actual',
+  // follower view
+  'Three steps, all on testnet with test money.': 'Tres pasos, todo en testnet con dinero de prueba.',
+  'Get test tokens.': 'Consigue tokens de prueba.', 'cUSDt is an ERC-7984 confidential token: even balances are encrypted.': 'cUSDt es un token confidencial ERC-7984: hasta los saldos van cifrados.',
+  'Faucet · 1,000 cUSDt': 'Grifo · 1,000 cUSDt',
+  'Subscribe.': 'Suscríbete.', 'Two prompts: allow the contract to charge once, then pay. The amount moved is encrypted; the contract keeps an encrypted <i>paid</i> flag.': 'Dos confirmaciones: autoriza el cobro una vez y paga. El importe movido va cifrado; el contrato guarda una marca <i>pagado</i> cifrada.',
+  'Decrypt.': 'Descifra.', 'Open any signal of that analyst and press <b>Decrypt levels</b>. You sign one permit per session; the KMS re-encrypts the levels for your browser only.': 'Abre cualquier señal de ese analista y pulsa <b>Descifrar niveles</b>. Firmas un permiso por sesión; el KMS recifra los niveles solo para tu navegador.',
+  'Analysts': 'Analistas', 'Signals from analysts you follow': 'Señales de los analistas que sigues',
+  'Without a paid subscription the decryption returns zeros, never the levels.': 'Sin una suscripción pagada el descifrado devuelve ceros, nunca los niveles.',
+  // keeper
+  'How settlement works': 'Cómo se liquida',
+  'Poke.': 'Poke.', 'Anyone pushes the latest Chainlink price into a signal. The contract updates the encrypted <i>filled / target / stop</i> flags over the price range since the previous poke.': 'Cualquiera empuja el último precio de Chainlink a una señal. El contrato actualiza las marcas cifradas <i>llena / objetivo / stop</i> con el rango de precio desde el poke anterior.',
+  'Seal.': 'Sellar.', 'After expiry (or earlier, by the analyst) the encrypted outcome is computed and marked publicly decryptable.': 'Al vencer (o antes, por el analista) se calcula el resultado cifrado y se marca como descifrable públicamente.',
+  'Finalize.': 'Finalizar.', 'The KMS decryption and its signatures are submitted; <code>FHE.checkSignatures</code> verifies them on-chain and the score updates.': 'Se envían el descifrado del KMS y sus firmas; <code>FHE.checkSignatures</code> las verifica en cadena y el marcador se actualiza.',
+  'A permissionless keeper (GitHub Actions, every 10 min) does this automatically. The buttons below let anyone do it by hand.': 'Un keeper sin privilegios (GitHub Actions, cada 10 min) lo hace solo. Los botones de abajo permiten hacerlo a mano.',
+  'DEMO/USD feed': 'Feed DEMO/USD', 'Owner-settable mock feed for live demos. BNB, BTC and ETH use real Chainlink aggregators on BSC testnet.': 'Feed simulado para demos en vivo. BNB, BTC y ETH usan agregadores reales de Chainlink en BSC testnet.',
+  'New price (USD)': 'Nuevo precio (USD)', 'Set price': 'Fijar precio', 'You own the demo feed.': 'Eres dueño del feed de demo.', 'Only the demo-feed owner can set it. Anyone can poke.': 'Solo el dueño del feed de demo puede fijarlo. Cualquiera puede hacer poke.',
+  'Pending settlement': 'Pendientes de liquidar', 'Everything is settled.': 'Todo está liquidado.', 'Poke': 'Poke', 'Seal': 'Sellar', 'Finalize with KMS proof': 'Finalizar con prueba KMS',
+  // misc
+  'Activity log': 'Registro de actividad', 'Nothing yet': 'Nada todavía', 'Loading on-chain data…': 'Cargando datos de la cadena…',
+  'Help': 'Ayuda', 'Language': 'Idioma',
+  // footer
+  'Product': 'Producto', 'Verify on-chain': 'Verificar en cadena', 'Built with': 'Construido con', 'Contract': 'Contrato', 'Payment token (ERC-7984)': 'Token de pago (ERC-7984)', 'Demo feed': 'Feed de demo',
+  'Source code & docs': 'Código fuente y documentación', 'Confidentiality design': 'Diseño de confidencialidad', 'DecFreedom platform': 'Plataforma DecFreedom', 'Live Signals on DecFreedom': 'Signals en vivo en DecFreedom',
+  'Confidential Signals is the confidential layer of DecFreedom, a non-custodial crypto platform on BNB Smart Chain. Built for the BNB Privacy Hackathon, Zama track.': 'Confidential Signals es la capa confidencial de DecFreedom, plataforma cripto no custodial en BNB Smart Chain. Construida para el BNB Privacy Hackathon, track de Zama.',
+  'Testnet only. Test tokens have no value.': 'Solo testnet. Los tokens de prueba no tienen valor.',
+};
+
+export const t = (s: string): string => (lang === 'es' ? (ES[s] ?? s) : s);
