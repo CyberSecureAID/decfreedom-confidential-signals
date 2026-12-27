@@ -202,8 +202,39 @@ async function refresh() {
   } catch { /* ignore */ }
   try { S.feedOwner = await publicClient.readContract({ address: CFG.DemoFeed, abi: feedAbi, functionName: 'owner' }); } catch { /* ignore */ }
   S.loaded = true;
+  if (PREVIEW) applyPreview();
   render();
-  void loadPokes();
+  if (!PREVIEW) void loadPokes();
+}
+
+// ------------------------------------------------------------------ preview mode (?preview=1)
+// Illustrative data rendered in the browser only, for screenshots and promotional material.
+// Nothing is written on-chain and nothing is persisted. A badge marks it on screen.
+const PREVIEW = new URLSearchParams(location.search).get('preview') === '1';
+function applyPreview() {
+  const atlas = S.analysts[0]?.address ?? ('0x4B38AB60F87184beDCdEaE098555E13674632B44' as Address);
+  const now = Math.floor(Date.now() / 1000);
+  const pairs = ['BNB/USD', 'BTC/USD', 'ETH/USD', 'SOL/USDT'] as const;
+  const plan: [number, boolean, number][] = [ // [days ago, long?, result]
+    [21, true, 1], [20, false, 1], [19, true, 2], [18, true, 1], [17, false, 1], [16, true, 3], [15, false, 2], [14, true, 1], [13, true, 1], [12, false, 1],
+    [11, true, 2], [10, false, 1], [9, true, 1], [8, true, 1], [7, false, 2], [6, true, 1], [5, false, 1], [4, true, 1], [3, true, 2], [2, false, 1],
+  ];
+  const base: Record<string, number> = { 'BNB/USD': 467, 'BTC/USD': 49650, 'ETH/USD': 1588, 'SOL/USDT': 60.3 };
+  const sigs: Signal[] = plan.map(([d, isLong, result], i) => {
+    const pair = pairs[i % pairs.length];
+    const published = now - d * 86400 - (i * 3600) % 20000;
+    return { id: BigInt(100 + i), analyst: atlas, pair: keccak256(toHex(pair)), isLong, publishedAt: published, expiresAt: published + 36 * 3600, lastPrice: BigInt(Math.round(base[pair] * (1 + ((i % 5) - 2) * 0.004) * 1e8)), status: 2, result, outcomeHandle: ('0x' + 'ab'.repeat(32)) as Hex };
+  });
+  const open: Signal[] = [
+    { id: 201n, analyst: atlas, pair: keccak256(toHex('BNB/USD')), isLong: true, publishedAt: now - 5 * 3600, expiresAt: now + 43 * 3600, lastPrice: BigInt(Math.round(467.08 * 1e8)), status: 0, result: 0, outcomeHandle: ('0x' + '00'.repeat(32)) as Hex },
+    { id: 202n, analyst: atlas, pair: keccak256(toHex('BTC/USD')), isLong: false, publishedAt: now - 3 * 3600, expiresAt: now + 45 * 3600, lastPrice: BigInt(Math.round(49617 * 1e8)), status: 0, result: 0, outcomeHandle: ('0x' + '00'.repeat(32)) as Hex },
+    { id: 203n, analyst: atlas, pair: keccak256(toHex('ETH/USD')), isLong: true, publishedAt: now - 2 * 3600, expiresAt: now + 46 * 3600, lastPrice: BigInt(Math.round(1584 * 1e8)), status: 0, result: 0, outcomeHandle: ('0x' + '00'.repeat(32)) as Hex },
+  ];
+  S.signals = [...open, ...sigs.slice().reverse()];
+  S.clear['201'] = { entry: BigInt(Math.round(465 * 1e8)), stop: BigInt(Math.round(452 * 1e8)), target: BigInt(Math.round(485 * 1e8)) };
+  const wins = sigs.filter((x) => x.result === 1).length, losses = sigs.filter((x) => x.result === 2).length, nf = sigs.filter((x) => x.result === 3).length;
+  S.analysts = [{ address: atlas, name: 'Atlas', fee: 10_000_000n, active: true, published: S.signals.length, wins, losses, notFilled: nf, invalid: 0 }];
+  if (S.account) S.subs[atlas.toLowerCase()] = { until: now + 20 * 86400, paid: true };
 }
 
 async function loadPokes() {
@@ -335,6 +366,7 @@ function render() {
       <div class="log">${S.log.map((l) => `<div class="${l.k ?? ''}"><span class="t">${l.t}</span>${esc(l.m)}</div>`).join('') || `<div class="muted">${t('Nothing yet')}</div>`}</div></details>
     ${footer()}
     ${S.welcome ? welcome() : ''}
+    ${PREVIEW ? '<div class="preview-badge">Illustrative data · preview mode</div>' : ''}
     ${S.toast ? `<div class="toast ${S.toast.k}">${esc(S.toast.m)}</div>` : ''}
     ${S.busy ? `<div class="busy"><span class="spin"></span>${esc(S.busy)}…</div>` : ''}`;
   bind();
