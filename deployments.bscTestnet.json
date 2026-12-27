@@ -6,7 +6,10 @@
   "PaymentToken": "0xdc2b671847154bfc1a744b0b8f96fbae237c5927",
   "DemoFeed": "0x7b8bfd191ef8c08728a24c5ec1d6afeb5601b4a8",
   "pairs": {
-    "DEMO/USD": "0x7b8bfd191ef8c08728a24c5ec1d6afeb5601b4a8"
+    "DEMO/USD": "0x7b8bfd191ef8c08728a24c5ec1d6afeb5601b4a8",
+    "BNB/USD": "0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526",
+    "BTC/USD": "0x5741306c21795FdCBb9b265Ea0255F499DFe515C",
+    "ETH/USD": "0x143db3CEEfbdfe5631aDD3E50f7614B6ba708BA7"
   },
   "deployedAt": "2026-12-27T20:59:13.634Z"
 }
