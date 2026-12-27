@@ -43,7 +43,9 @@ const COIN_LOGOS: Record<string, string> = {
   ETH: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png',
   SOL: 'https://assets.coingecko.com/coins/images/4128/small/solana.png',
 };
-const sourceOf = (pair: string) => (pair === 'DEMO/USD' ? 'Demo feed' : hasMarket(pair) ? 'Spot mirror (keeper, 10 min)' : 'Chainlink testnet');
+const sourceOf = (pair: string) => (pair === 'DEMO/USD' ? 'Demo feed' : pair.endsWith('/USDT') ? 'Spot mirror (keeper, 10 min)' : 'Chainlink');
+const HIDDEN_PAIRS = new Set(['BNB/USDT', 'BTC/USDT', 'ETH/USDT']); // mirrors kept on-chain, Chainlink pairs preferred in the UI
+const visiblePairs = () => Object.keys(CFG.pairs).filter((p) => !HIDDEN_PAIRS.has(p));
 const DECFREEDOM = 'https://decfreedom.com';
 type Tab = 'track' | 'analyst' | 'follower' | 'keeper';
 const TABS: Record<Tab, string> = { track: 'Track record', analyst: 'Publish', follower: 'Follow', keeper: 'Settlement' };
@@ -73,7 +75,7 @@ const S = {
   busy: '' as string,
   toast: undefined as { m: string; k: 'ok' | 'err' | 'info' } | undefined,
   log: [] as { t: string; m: string; k?: 'ok' | 'err' }[],
-  form: { pair: Object.keys(CFG.pairs).find((p) => p.endsWith('/USDT')) ?? 'DEMO/USD', isLong: true, entry: '', stop: '', target: '', hours: '24' },
+  form: { pair: Object.keys(CFG.pairs).includes('BNB/USD') ? 'BNB/USD' : 'DEMO/USD', isLong: true, entry: '', stop: '', target: '', hours: '24' },
   feedPrice: {} as Record<string, number>,
   reg: { name: '', fee: '10' },
   demoPrice: '',
@@ -432,7 +434,9 @@ function levelsBlock(s: Signal) {
 function chartBlock(s: Signal) {
   const pair = PAIR_NAMES[s.pair] ?? '';
   const c = S.clear[s.id.toString()];
-  const candles = candlesFor(pair, s.publishedAt, s.expiresAt, pokes[s.id.toString()] ?? []);
+  const pk = pokes[s.id.toString()] ?? [];
+  if (!hasMarket(pair) && pk.length < 4) return '';
+  const candles = candlesFor(pair, s.publishedAt, s.expiresAt, pk);
   const lv = c ? { entry: Number(c.entry) / 1e8, stop: Number(c.stop) / 1e8, target: Number(c.target) / 1e8 } : undefined;
   return `<div class="chart">${chartSVG(s.id.toString(), candles, lv, s.isLong, s.publishedAt, s.expiresAt, Number(s.lastPrice) / 1e8)}</div>`;
 }
@@ -530,8 +534,8 @@ function analystView(m: Analyst | undefined) {
       <details class="what"><summary>${t('What is a signal?')}</summary><p>${t('A signal is a trade idea with three prices: where to <b>enter</b>, where to cut the loss (<b>stop</b>) and where to take profit (<b>target</b>). Example: BNB long, enter at 850, stop 820, target 900. If the price reaches 900 before 820, the signal wins.')}</p></details>
       <div class="fields">
         <div class="field"><label>${t('Pair')}</label><select data-form="pair">
-          <optgroup label="${t('Market')}">${Object.keys(CFG.pairs).filter((p) => hasMarket(p)).map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</optgroup>
-          <optgroup label="${t('Chainlink testnet')}">${Object.keys(CFG.pairs).filter((p) => !hasMarket(p) && p !== 'DEMO/USD').map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</optgroup>
+          <optgroup label="Chainlink">${visiblePairs().filter((p) => p.endsWith('/USD') && p !== 'DEMO/USD').map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</optgroup>
+          <optgroup label="${t('Market')}">${visiblePairs().filter((p) => p.endsWith('/USDT')).map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</optgroup>
           <optgroup label="Demo"><option ${f.pair === 'DEMO/USD' ? 'selected' : ''}>DEMO/USD</option></optgroup></select>
           <small class="hint">${t('Settlement price')}: <b class="mono">${S.feedPrice[f.pair] !== undefined ? fmtP(S.feedPrice[f.pair]) : '…'}</b> · ${t(sourceOf(f.pair))}</small></div>
         <div class="field"><label>${t('Direction')}</label><div class="seg"><button data-dir="1" class="long ${f.isLong ? 'on' : ''}">${t('LONG')}</button><button data-dir="0" class="short ${!f.isLong ? 'on' : ''}">${t('SHORT')}</button></div></div>

@@ -51,7 +51,7 @@ const ES: Record<string, string> = {
   'Published': 'Publicada', 'Open': 'Abierta', 'Sealed': 'Sellada', 'Verified': 'Verificada',
   'window closed': 'ventana cerrada', 'outcome → public': 'resultado → público', 'after expiry': 'al vencer', 'KMS proof': 'prueba KMS',
   'Pending': 'Pendiente', 'Win': 'Ganada', 'Loss': 'Perdida', 'Not filled': 'Sin llenar', 'Invalid': 'Inválida',
-  'Awaiting proof': 'Esperando prueba', 'Expired': 'Vencida', 'Settlement price': 'Precio de liquidación', 'Market': 'Mercado', 'Chainlink testnet': 'Chainlink testnet', 'settled': 'liquidadas', 'Settlement source': 'Fuente de liquidación', 'Spot mirror (keeper, 10 min)': 'Espejo spot (keeper, 10 min)',
+  'Awaiting proof': 'Esperando prueba', 'Expired': 'Vencida', 'Settlement price': 'Precio de liquidación', 'Market': 'Mercado', 'Chainlink testnet': 'Chainlink testnet', 'Chainlink': 'Chainlink', 'Demo feed': 'Feed de demo', 'settled': 'liquidadas', 'Settlement source': 'Fuente de liquidación', 'Spot mirror (keeper, 10 min)': 'Espejo spot (keeper, 10 min)',
   'expired': 'vencida', 'min left': 'min', 'h left': 'h', 'd left': 'd',
   'min ago': 'min', 'h ago': 'h', 'd ago': 'd',
   'last price': 'último precio', 'you': 'tú', 'inactive': 'inactivo',
@@ -99,7 +99,7 @@ const ES: Record<string, string> = {
   'Activity log': 'Registro de actividad', 'Nothing yet': 'Nada todavía', 'Loading on-chain data…': 'Cargando datos de la cadena…',
   'Help': 'Ayuda', 'Language': 'Idioma',
   // footer
-  'Product': 'Producto', 'Verify on-chain': 'Verificar en cadena', 'Built with': 'Construido con', 'Contract': 'Contrato', 'Payment token (ERC-7984)': 'Token de pago (ERC-7984)', 'Demo feed': 'Feed de demo',
+  'Product': 'Producto', 'Verify on-chain': 'Verificar en cadena', 'Built with': 'Construido con', 'Contract': 'Contrato', 'Payment token (ERC-7984)': 'Token de pago (ERC-7984)',
   'Source code & docs': 'Código fuente y documentación', 'Confidentiality design': 'Diseño de confidencialidad', 'DecFreedom platform': 'Plataforma DecFreedom', 'Live Signals on DecFreedom': 'Signals en vivo en DecFreedom',
   'Confidential Signals is the confidential layer of DecFreedom, a non-custodial crypto platform on BNB Smart Chain. Built for the BNB Privacy Hackathon, Zama track.': 'Confidential Signals es la capa confidencial de DecFreedom, plataforma cripto no custodial en BNB Smart Chain. Construida para el BNB Privacy Hackathon, track de Zama.',
   'Testnet only. Test tokens have no value.': 'Solo testnet. Los tokens de prueba no tienen valor.',

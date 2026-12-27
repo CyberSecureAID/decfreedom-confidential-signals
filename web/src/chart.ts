@@ -7,11 +7,12 @@ import { t } from './i18n';
 export type Candle = { t: number; o: number; h: number; l: number; c: number };
 export type Levels = { entry: number; stop: number; target: number } | undefined;
 
-const SYMBOLS: Record<string, string> = { 'BNB/USDT': 'BNBUSDT', 'BTC/USDT': 'BTCUSDT', 'ETH/USDT': 'ETHUSDT', 'SOL/USDT': 'SOLUSDT' };
+const SYMBOLS: Record<string, string> = { BNB: 'BNBUSDT', BTC: 'BTCUSDT', ETH: 'ETHUSDT', SOL: 'SOLUSDT' };
+const symOf = (pair: string) => SYMBOLS[pair.split('/')[0]];
 const cache = new Map<string, { at: number; candles: Candle[]; loading: boolean }>();
 const listeners = new Set<() => void>();
 export const onChartData = (fn: () => void) => { listeners.add(fn); };
-export const hasMarket = (pair: string) => pair in SYMBOLS;
+export const hasMarket = (pair: string) => !!symOf(pair);
 
 function intervalFor(spanSec: number): [string, number] {
   if (spanSec <= 6 * 3600) return ['5m', 300];
@@ -22,7 +23,7 @@ function intervalFor(spanSec: number): [string, number] {
 
 /** Candles for a pair over [from, to]; triggers a background fetch the first time. */
 export function candlesFor(pair: string, from: number, to: number, fallback: [number, number][]): Candle[] {
-  const sym = SYMBOLS[pair];
+  const sym = symOf(pair);
   if (!sym) return fromPoints(fallback);
   const now = Math.floor(Date.now() / 1000);
   const end = Math.min(to, now);
