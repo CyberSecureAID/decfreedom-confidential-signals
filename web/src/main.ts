@@ -19,7 +19,7 @@ import deployments from '../../deployments.bscTestnet.json';
 import { signalsAbi, tokenAbi, feedAbi } from './abi';
 import { encryptUint64s, publicDecryptWithProof, userDecrypt } from './fhe';
 import { t, lang, setLang } from './i18n';
-import { chartSVG, candlesFor, bindCharts, onChartData, hasMarket, fmtP } from './chart';
+import { chartSVG, candlesFor, bindCharts, onChartData, hasMarket, fmtP, sourceOfChart } from './chart';
 import { startTour, endTour, tourActive } from './tour';
 
 // ------------------------------------------------------------------ config
@@ -180,11 +180,15 @@ async function refresh() {
   S.signals = raws.map((r, i) => {
     const [analyst, pair, isLong, publishedAt, expiresAt, lastPrice, status, result, outcomeHandle] = r as unknown as [Address, Hex, boolean, number, number, bigint, number, number, Hex];
     return { id: ids[i], analyst, pair, isLong, publishedAt: Number(publishedAt), expiresAt: Number(expiresAt), lastPrice, status, result, outcomeHandle };
-  }).reverse();
+  }).reverse().filter((x) => PAIR_NAMES[x.pair] !== 'DEMO/USD');
 
   const addrs = Number(aCount) ? ((await publicClient.multicall({ contracts: Array.from({ length: Number(aCount) }, (_, i) => ({ ...C, functionName: 'analystList', args: [BigInt(i)] })), allowFailure: false })) as Address[]) : [];
   const infos = addrs.length ? ((await publicClient.multicall({ contracts: addrs.map((a) => ({ ...C, functionName: 'analysts', args: [a] })), allowFailure: false })) as unknown as [string, bigint, boolean, number, number, number, number, number][]) : [];
-  S.analysts = infos.map((x, i) => ({ address: addrs[i], name: x[0], fee: x[1], active: x[2], published: x[3], wins: x[4], losses: x[5], notFilled: x[6], invalid: x[7] }));
+  S.analysts = infos.map((x, i) => {
+    const mine = S.signals.filter((sg) => same(sg.analyst, addrs[i]));
+    const cnt = (r: number) => mine.filter((sg) => sg.status === 2 && sg.result === r).length;
+    return { address: addrs[i], name: x[0], fee: x[1], active: x[2], published: mine.length, wins: cnt(1), losses: cnt(2), notFilled: cnt(3), invalid: cnt(4) };
+  });
 
   if (S.account && S.analysts.length) {
     const subs = (await publicClient.multicall({ contracts: S.analysts.map((a) => ({ ...C, functionName: 'subscriptionOf', args: [S.account!, a.address] })), allowFailure: false })) as unknown as [number, Hex][];
@@ -348,7 +352,7 @@ function walletPill() {
 function footer() {
   return `<footer class="ft">
     <div class="ft-grid">
-      <div class="ft-brand"><img src="${BASE}logo.png" alt="DecFreedom" width="44" height="37"><div><b>Confidential Signals</b><p>${t('Confidential Signals is the confidential layer of DecFreedom, a non-custodial crypto platform on BNB Smart Chain. Built for the BNB Privacy Hackathon, Zama track.')}</p></div></div>
+      <div class="ft-brand"><img src="${BASE}logo-v2.png" alt="DecFreedom" width="44" height="37"><div><b>Confidential Signals</b><p>${t('Confidential Signals is the confidential layer of DecFreedom, a non-custodial crypto platform on BNB Smart Chain. Built for the BNB Privacy Hackathon, Zama track.')}</p></div></div>
       <div><h4>${t('Verify on-chain')}</h4>
         <a class="mono" href="${EXPLORER}/address/${SIGNALS}" target="_blank" rel="noopener">${t('Contract')} · ${short(SIGNALS)}</a>
         <a class="mono" href="${EXPLORER}/address/${TOKEN}" target="_blank" rel="noopener">${t('Payment token (ERC-7984)')} · ${short(TOKEN)}</a>
@@ -371,7 +375,7 @@ function footer() {
 
 function topBar() {
   return `<header class="top">
-    <a class="brand" href="#track" data-tab="track"><img class="logo" src="${BASE}logo.png" alt="DecFreedom" width="40" height="34"><div>Confidential Signals<small>by DecFreedom · BNB Smart Chain testnet · Zama FHE</small></div></a>
+    <a class="brand" href="#track" data-tab="track"><img class="logo" src="${BASE}logo-v2.png" alt="DecFreedom" width="40" height="34"><div>Confidential Signals<small>by DecFreedom · BNB Smart Chain testnet · Zama FHE</small></div></a>
     <span class="sp"></span>
     ${walletPill()}
     <button class="btn ghost sm" data-act="refresh" title="Refresh" ${S.busy ? 'disabled' : ''}>↻</button>
@@ -413,8 +417,8 @@ function starter(m: Analyst | undefined) {
 
 function welcome() {
   return `<div class="wl-bg"><div class="wl">
-    <div class="wl-bar"><button class="xbtn" data-tutorial>${t('Tutorial')}</button><button class="xbtn" data-welcome-close aria-label="Close">✕</button></div>
-    <img class="wl-logo" src="${BASE}logo.png" alt="DecFreedom" width="64" height="54">
+    <div class="wl-bar"><button class="xbtn" data-tutorial>${t('Guided tour')}</button><button class="xbtn" data-welcome-close aria-label="Close">✕</button></div>
+    <img class="wl-logo" src="${BASE}logo-v2.png" alt="DecFreedom" width="64" height="54">
     <h2>${t('Trading signals you can verify, that nobody can copy.')}</h2>
     <p>${t('An analyst publishes a signal with its entry, stop and target <b>encrypted</b>. Followers who pay can decrypt it. When it expires, the contract checks the result against the Chainlink price <b>on the encrypted data</b> and publishes only win or loss. Everything runs on BNB Smart Chain testnet with test money.')}</p>
     <details class="wl-what"><summary>${t('What is a signal?')}</summary><p>${t('A signal is a trade idea with three prices: where to <b>enter</b>, where to cut the loss (<b>stop</b>) and where to take profit (<b>target</b>). Example: BNB long, enter at 850, stop 820, target 900. If the price reaches 900 before 820, the signal wins.')}</p></details>
@@ -440,7 +444,9 @@ function chartBlock(s: Signal) {
   if (!hasMarket(pair) && pk.length < 4) return '';
   const candles = candlesFor(pair, s.publishedAt, s.expiresAt, pk);
   const lv = c ? { entry: Number(c.entry) / 1e8, stop: Number(c.stop) / 1e8, target: Number(c.target) / 1e8 } : undefined;
-  return `<div class="chart">${chartSVG(s.id.toString(), candles, lv, s.isLong, s.publishedAt, s.expiresAt, Number(s.lastPrice) / 1e8)}</div>`;
+  const src = sourceOfChart(pair);
+  const label = src === 'market' ? `${pair.split('/')[0]}/USDT · Binance` : src === 'gecko' ? `${pair.split('/')[0]} · CoinGecko` : src === 'pokes' ? t('on-chain pokes') : '';
+  return `<div class="chart">${chartSVG(s.id.toString(), candles, lv, s.isLong, s.publishedAt, s.expiresAt, Number(s.lastPrice) / 1e8, label)}</div>`;
 }
 function coinLogo(pair: string) {
   const u = COIN_LOGOS[pair.split('/')[0]];
@@ -499,7 +505,7 @@ function analystCard(a: Analyst, ctx: 'track' | 'follow') {
       <div class="an-hit ${settled ? (hit >= 50 ? 'up' : 'down') : 'muted'}">${settled ? hit + '%' : '—'}<small>${t('hit rate')} · ${a.wins}/${settled}</small></div>
     </div>
     <div class="bar" title="${a.wins} ${t('wins')} · ${a.losses} ${t('losses')}">${settled ? `<i class="w" style="width:${(a.wins / tot) * 100}%"></i><i class="l" style="width:${(a.losses / tot) * 100}%"></i>` : `<i class="n" style="width:100%"></i>`}</div>
-    <div class="an-stats"><span><b>${a.published}</b>${t('published')}</span><span><b>${settled}</b>${t('settled')}</span><span><b class="up">${a.wins}</b>${t('wins')}</span><span><b class="down">${a.losses}</b>${t('losses')}</span><span><b>${a.notFilled}</b>${t('unfilled')}</span>${a.invalid ? `<span><b class="down">${a.invalid}</b>${t('invalid')}</span>` : ''}<span><b>${formatUnits(a.fee, 6)}</b>cUSDt / 30 d</span></div>
+    <div class="an-grid"><span><b>${a.published}</b>${t('published')}</span><span><b>${settled}</b>${t('settled')}</span><span><b class="up">${a.wins}</b>${t('wins')}</span><span><b class="down">${a.losses}</b>${t('losses')}</span><span><b>${a.notFilled}</b>${t('unfilled')}</span><span><b>${formatUnits(a.fee, 6)}</b>cUSDt / 30 d</span>${a.invalid ? `<span><b class="down">${a.invalid}</b>${t('invalid')}</span>` : ''}</div>
     ${ctx === 'follow' && !mine ? `<div class="acts">
       ${active ? `<span class="tag ${sub?.paid === false ? 'loss' : 'win'}">${t('Subscribed until')} ${when(sub!.until)}${sub?.paid === true ? ` · ${t('paid')}` : sub?.paid === false ? ` · ${t('NOT paid')}` : ''}</span>
         ${sub?.paid === undefined ? `<button class="btn ghost sm" data-act="checkPaid" data-a="${a.address}" ${S.busy ? 'disabled' : ''}>${t('Verify payment')}</button>` : ''}` : ''}
@@ -566,7 +572,7 @@ function analystView(m: Analyst | undefined) {
         <div class="field"><label>${t('Pair')}</label><select data-form="pair">
           <optgroup label="Chainlink">${visiblePairs().filter((p) => p.endsWith('/USD') && p !== 'DEMO/USD').map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</optgroup>
           <optgroup label="${t('Market')}">${visiblePairs().filter((p) => p.endsWith('/USDT')).map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</optgroup>
-          <optgroup label="Demo"><option ${f.pair === 'DEMO/USD' ? 'selected' : ''}>DEMO/USD</option></optgroup></select>
+          ${same(S.feedOwner, S.account) ? `<optgroup label="Demo"><option ${f.pair === 'DEMO/USD' ? 'selected' : ''}>DEMO/USD</option></optgroup>` : ''}</select>
           <small class="hint">${t('Settlement price')}: <b class="mono">${S.feedPrice[f.pair] !== undefined ? fmtP(S.feedPrice[f.pair]) : '…'}</b> · ${t(sourceOf(f.pair))}</small></div>
         <div class="field"><label>${t('Direction')}</label><div class="seg"><button data-dir="1" class="long ${f.isLong ? 'on' : ''}">${t('LONG')}</button><button data-dir="0" class="short ${!f.isLong ? 'on' : ''}">${t('SHORT')}</button></div></div>
         <div class="field"><label>${t('Expires in (hours)')}</label><input data-form="hours" value="${esc(f.hours)}" inputmode="decimal"></div>

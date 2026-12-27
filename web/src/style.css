@@ -367,3 +367,15 @@ footer.ft { margin-top: 46px; border-top: 1px solid var(--line); padding-top: 26
 .an { align-content: start; }
 .stats-card .an-top { grid-template-columns: 1fr auto; }
 .stats-card .score { max-height: 140px; }
+
+.an { display: flex; flex-direction: column; gap: 12px; }
+.an .acts { margin-top: auto; }
+.an-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; }
+.an-grid span { display: grid; gap: 2px; font-size: 11px; color: var(--ink3); padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--line); }
+.an-grid b { font-family: var(--mono); font-size: 18px; color: var(--ink); }
+.stats-card .an-stats { margin-top: auto; }
+.tour-mask .hole, .tour-mask .tour-ring, .tour-mask .tour-link, .tour-mask .tour-dot { transition: all 0.45s cubic-bezier(0.22,0.85,0.3,1); }
+.tour-card { transition: left 0.45s cubic-bezier(0.22,0.85,0.3,1), top 0.45s cubic-bezier(0.22,0.85,0.3,1), opacity 0.3s; }
+.tour-card.in { animation: tourin 0.35s ease-out; }
+@keyframes tourin { from { opacity: 0.2; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 820px) { .an-grid { grid-template-columns: repeat(3, 1fr); } .an-grid b { font-size: 16px; } }

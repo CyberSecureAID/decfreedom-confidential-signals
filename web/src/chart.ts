@@ -8,6 +8,11 @@ export type Candle = { t: number; o: number; h: number; l: number; c: number };
 export type Levels = { entry: number; stop: number; target: number } | undefined;
 
 const SYMBOLS: Record<string, string> = { BNB: 'BNBUSDT', BTC: 'BTCUSDT', ETH: 'ETHUSDT', SOL: 'SOLUSDT' };
+const GECKO: Record<string, string> = { BNB: 'binancecoin', BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana' };
+export type Source = 'market' | 'gecko' | 'pokes' | 'none';
+const sources = new Map<string, Source>();
+export const sourceOfChart = (pair: string) => sources.get(pair.split('/')[0]) ?? 'none';
+export let lastChartError = '';
 const symOf = (pair: string) => SYMBOLS[pair.split('/')[0]];
 const cache = new Map<string, { at: number; candles: Candle[]; loading: boolean }>();
 const listeners = new Set<() => void>();
@@ -33,14 +38,20 @@ export function candlesFor(pair: string, from: number, to: number, fallback: [nu
   if (c && (c.loading || Date.now() - c.at < 60_000)) return c.candles;
   cache.set(key, { at: Date.now(), candles: c?.candles ?? [], loading: true });
   const start = (from - 12 * sec) * 1000;
+  const base = pair.split('/')[0];
+  const done = (candles: Candle[], src: Source) => { cache.set(key, { at: Date.now(), candles, loading: false }); sources.set(base, src); listeners.forEach((f) => f()); };
   fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${sym}&interval=${iv}&startTime=${start}&endTime=${(end + sec) * 1000}&limit=500`)
-    .then((r) => r.json())
-    .then((rows: unknown) => {
-      const candles = (rows as [number, string, string, string, string][]).map((k) => ({ t: Math.floor(k[0] / 1000), o: +k[1], h: +k[2], l: +k[3], c: +k[4] }));
-      cache.set(key, { at: Date.now(), candles, loading: false });
-      listeners.forEach((f) => f());
-    })
-    .catch(() => cache.set(key, { at: Date.now(), candles: fromPoints(fallback), loading: false }));
+    .then((r) => { if (!r.ok) throw new Error(`binance ${r.status}`); return r.json(); })
+    .then((rows: unknown) => done((rows as [number, string, string, string, string][]).map((k) => ({ t: Math.floor(k[0] / 1000), o: +k[1], h: +k[2], l: +k[3], c: +k[4] })), 'market'))
+    .catch((e1) => {
+      lastChartError = String(e1?.message ?? e1);
+      // Fallback: CoinGecko OHLC (30-min candles over the last day, CORS-enabled)
+      const days = (end - from) > 86400 ? 7 : 1;
+      return fetch(`https://api.coingecko.com/api/v3/coins/${GECKO[base]}/ohlc?vs_currency=usd&days=${days}`)
+        .then((r) => { if (!r.ok) throw new Error(`coingecko ${r.status}`); return r.json(); })
+        .then((rows: unknown) => done((rows as [number, number, number, number, number][]).map((k) => ({ t: Math.floor(k[0] / 1000), o: k[1], h: k[2], l: k[3], c: k[4] })), 'gecko'))
+        .catch((e2) => { lastChartError += ' · ' + String(e2?.message ?? e2); done(fromPoints(fallback), fallback.length >= 2 ? 'pokes' : 'none'); });
+    });
   return c?.candles ?? fromPoints(fallback);
 }
 
@@ -61,7 +72,7 @@ export type Geo = { W: number; H: number; L: number; R: number; T: number; B: nu
 const geos = new Map<string, Geo>();
 export const geoOf = (id: string) => geos.get(id);
 
-export function chartSVG(id: string, candles: Candle[], levels: Levels, isLong: boolean, publishedAt: number, expiresAt: number, lastPrice: number): string {
+export function chartSVG(id: string, candles: Candle[], levels: Levels, isLong: boolean, publishedAt: number, expiresAt: number, lastPrice: number, srcLabel = ''): string {
   const W = 360, H = 202, L = 8, R = 62, T = 10, B = 20;
   if (candles.length < 2) {
     return `<svg class="mini" viewBox="0 0 ${W} ${H}"><text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="ch-note">${t('Settlement price')} ${fmtP(lastPrice)}</text></svg>`;
@@ -102,6 +113,7 @@ export function chartSVG(id: string, candles: Candle[], levels: Levels, isLong: 
     <line x1="${px.toFixed(1)}" x2="${px.toFixed(1)}" y1="${T}" y2="${H - B}" class="pub"/>
     <text x="${(px > W - R - 90 ? px - 3 : px + 3).toFixed(1)}" y="${H - B - 4}" text-anchor="${px > W - R - 90 ? 'end' : 'start'}" class="pub-t">${t('Published')} · ${isLong ? t('LONG') : t('SHORT')}</text>
     ${levels ? level(levels.target, 'tg', 'T') + level(levels.entry, 'en', 'E') + level(levels.stop, 'st', 'S') : `<rect x="${W - R + 2}" y="${(Y(last) - 7).toFixed(1)}" width="${R - 4}" height="14" rx="3" class="lv-bg now"/><text x="${W - R + 5}" y="${(Y(last) + 3.2).toFixed(1)}" class="lv-t now">${fmtP(last)}</text>`}
+    ${srcLabel ? `<text x="${W - R - 3}" y="${T + 9}" text-anchor="end" class="ch-note">${srcLabel}</text>` : ''}
     <g class="hover" style="display:none"><line class="xh" y1="${T}" y2="${H - B}"/><line class="yh" x1="${L}" x2="${W - R}"/><rect class="tip-bg" rx="4"/><text class="tip"></text></g>
   </svg>`;
 }

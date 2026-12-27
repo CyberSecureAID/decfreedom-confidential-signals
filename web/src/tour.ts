@@ -104,23 +104,30 @@ function place() {
   const ax = cx + cw / 2, ay = below ? cy : cy + ch;
   const bx = Math.min(Math.max(hole.x + 12, ax), hole.x + hole.w - 12), by = below ? hole.y + hole.h : hole.y;
   const mx = (ax + bx) / 2, my = below ? ay - 30 : ay + 30;
-  root.innerHTML = `
-    <svg class="tour-mask" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-      <defs><mask id="tm"><rect width="100%" height="100%" fill="#fff"/><rect x="${hole.x}" y="${hole.y}" width="${hole.w}" height="${hole.h}" rx="14" fill="#000"/></mask></defs>
+  if (!root.querySelector('svg')) {
+    root.innerHTML = `<svg class="tour-mask" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+      <defs><mask id="tm"><rect width="100%" height="100%" fill="#fff"/><rect class="hole" x="${hole.x}" y="${hole.y}" width="${hole.w}" height="${hole.h}" rx="14" fill="#000"/></mask></defs>
       <rect width="100%" height="100%" fill="rgba(3,5,8,.74)" mask="url(#tm)"/>
-      <rect x="${hole.x}" y="${hole.y}" width="${hole.w}" height="${hole.h}" rx="14" class="tour-ring"/>
-      <path d="M${ax},${ay} Q${mx},${my} ${bx},${by}" class="tour-link"/>
-      <circle cx="${bx}" cy="${by}" r="4" class="tour-dot"/>
-    </svg>
-    <div class="tour-card" style="left:${cx}px;top:${cy}px;width:${cw}px">
+      <rect class="tour-ring" x="${hole.x}" y="${hole.y}" width="${hole.w}" height="${hole.h}" rx="14"/>
+      <path class="tour-link" d="M${ax},${ay} Q${mx},${my} ${bx},${by}"/>
+      <circle class="tour-dot" cx="${bx}" cy="${by}" r="4"/>
+    </svg><div class="tour-card" style="left:${cx}px;top:${cy}px;width:${cw}px"></div>`;
+  }
+  const svg = root.querySelector('svg') as SVGSVGElement;
+  svg.setAttribute('width', String(W)); svg.setAttribute('height', String(H)); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  for (const sel of ['.hole', '.tour-ring']) { const r2 = svg.querySelector(sel) as SVGRectElement; r2.setAttribute('x', String(hole.x)); r2.setAttribute('y', String(hole.y)); r2.setAttribute('width', String(hole.w)); r2.setAttribute('height', String(hole.h)); }
+  (svg.querySelector('.tour-link') as SVGPathElement).setAttribute('d', `M${ax},${ay} Q${mx},${my} ${bx},${by}`);
+  const dot = svg.querySelector('.tour-dot') as SVGCircleElement; dot.setAttribute('cx', String(bx)); dot.setAttribute('cy', String(by));
+  const card = root.querySelector('.tour-card') as HTMLElement;
+  card.style.left = `${cx}px`; card.style.top = `${cy}px`; card.style.width = `${cw}px`;
+  card.classList.remove('in'); void card.offsetWidth; card.classList.add('in');
+  card.innerHTML = `
       <div class="tour-top"><span class="tour-n">${tt('Step')} ${i + 1} ${tt('of')} ${STEPS.length}</span>
-        <span class="tour-lang"><button data-tl="en" class="${lang === 'en' ? 'on' : ''}">EN</button><button data-tl="es" class="${lang === 'es' ? 'on' : ''}">ES</button></span>
-        <button class="tour-x" data-tx aria-label="${tt('Exit')}">✕</button></div>
+        <span class="tour-lang"><button data-tl="en" class="${lang === 'en' ? 'on' : ''}">EN</button><button data-tl="es" class="${lang === 'es' ? 'on' : ''}">ES</button></span></div>
       <h4>${tt(s.title)}</h4><p>${tt(s.body)}</p>
       <div class="tour-acts"><button class="btn ghost sm" data-tx>${tt('Exit')}</button><span class="sp"></span>
         ${i > 0 ? `<button class="btn ghost sm" data-tp>${tt('Back')}</button>` : ''}
-        <button class="btn solid sm" data-tn>${i === STEPS.length - 1 ? tt('Done') : tt('Next')}</button></div>
-    </div>`;
+        <button class="btn solid sm" data-tn>${i === STEPS.length - 1 ? tt('Done') : tt('Next')}</button></div>`;
   root.querySelectorAll<HTMLElement>('[data-tx]').forEach((b) => (b.onclick = endTour));
   (root.querySelector('[data-tn]') as HTMLElement).onclick = () => { if (i === STEPS.length - 1) endTour(); else { i++; show(); } };
   const bp = root.querySelector('[data-tp]') as HTMLElement | null; if (bp) bp.onclick = () => { i--; show(); };
