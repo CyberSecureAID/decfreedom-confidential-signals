@@ -47,6 +47,32 @@ async function send(fn, args, label) {
   }
 }
 
+// 1) Mirror Binance spot into the testnet market feeds (owned by the keeper). Mainnet uses Chainlink directly.
+const SYMBOLS = { 'BNB/USDT': 'BNBUSDT', 'BTC/USDT': 'BTCUSDT', 'ETH/USDT': 'ETHUSDT', 'SOL/USDT': 'SOLUSDT' };
+const MARKET_ABI = [
+  { type: 'function', name: 'setAnswer', stateMutability: 'nonpayable', inputs: [{ type: 'int256' }], outputs: [] },
+  { type: 'function', name: 'latestRoundData', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint80' }, { type: 'int256' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'uint80' }] },
+];
+try {
+  const base = process.env.BINANCE_URL ?? 'https://data-api.binance.vision';
+  const res = await fetch(`${base}/api/v3/ticker/price?symbols=${encodeURIComponent(JSON.stringify(Object.values(SYMBOLS)))}`);
+  const tickers = Object.fromEntries((await res.json()).map((x) => [x.symbol, parseFloat(x.price)]));
+  for (const [pair, sym] of Object.entries(SYMBOLS)) {
+    const feed = dep.marketFeeds?.[pair];
+    const px = tickers[sym];
+    if (!feed || !px) continue;
+    const [, cur] = await pc.readContract({ address: feed, abi: MARKET_ABI, functionName: 'latestRoundData' });
+    const next = BigInt(Math.round(px * 1e8));
+    const drift = Number(next - cur) / Number(cur || 1n);
+    if (Math.abs(drift) >= 0.0002) {
+      const hash = await wc.writeContract({ address: feed, abi: MARKET_ABI, functionName: 'setAnswer', args: [next] });
+      await pc.waitForTransactionReceipt({ hash });
+      log(`feed ${pair} = ${px} (${(drift * 100).toFixed(2)}%)`);
+    }
+  }
+} catch (e) { log(`market feeds skipped: ${e.message}`); }
+
+// 2) Settlement
 const count = Number(await pc.readContract({ ...C, functionName: 'signalCount' }));
 log(`signals=${count} keeper=${account.address}`);
 let actions = 0;

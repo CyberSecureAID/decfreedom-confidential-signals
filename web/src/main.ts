@@ -19,7 +19,7 @@ import deployments from '../../deployments.bscTestnet.json';
 import { signalsAbi, tokenAbi, feedAbi } from './abi';
 import { encryptUint64s, publicDecryptWithProof, userDecrypt } from './fhe';
 import { t, lang, setLang } from './i18n';
-import { chartSVG, pointsFor, setPoints } from './chart';
+import { chartSVG, candlesFor, bindCharts, onChartData, hasMarket, fmtP } from './chart';
 
 // ------------------------------------------------------------------ config
 const CFG = deployments as {
@@ -38,11 +38,12 @@ const RESULT = ['Pending', 'Win', 'Loss', 'Not filled', 'Invalid'] as const;
 const BASE = import.meta.env.BASE_URL;
 const PHOTOS: Record<string, string> = { '0x4b38ab60f87184bedcdeae098555e13674632b44': `${BASE}analysts/atlas.webp` };
 const COIN_LOGOS: Record<string, string> = {
-  'BNB/USD': 'https://assets.coingecko.com/coins/images/825/small/bnb-icon2_2x.png',
-  'BTC/USD': 'https://assets.coingecko.com/coins/images/1/small/bitcoin.png',
-  'ETH/USD': 'https://assets.coingecko.com/coins/images/279/small/ethereum.png',
-  'SOL/USD': 'https://assets.coingecko.com/coins/images/4128/small/solana.png',
+  BNB: 'https://assets.coingecko.com/coins/images/825/small/bnb-icon2_2x.png',
+  BTC: 'https://assets.coingecko.com/coins/images/1/small/bitcoin.png',
+  ETH: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png',
+  SOL: 'https://assets.coingecko.com/coins/images/4128/small/solana.png',
 };
+const sourceOf = (pair: string) => (pair === 'DEMO/USD' ? 'Demo feed' : hasMarket(pair) ? 'Spot mirror (keeper, 10 min)' : 'Chainlink testnet');
 const DECFREEDOM = 'https://decfreedom.com';
 type Tab = 'track' | 'analyst' | 'follower' | 'keeper';
 const TABS: Record<Tab, string> = { track: 'Track record', analyst: 'Publish', follower: 'Follow', keeper: 'Settlement' };
@@ -72,7 +73,8 @@ const S = {
   busy: '' as string,
   toast: undefined as { m: string; k: 'ok' | 'err' | 'info' } | undefined,
   log: [] as { t: string; m: string; k?: 'ok' | 'err' }[],
-  form: { pair: Object.keys(CFG.pairs).find((p) => p !== 'DEMO/USD') ?? 'DEMO/USD', isLong: true, entry: '', stop: '', target: '', hours: '24' },
+  form: { pair: Object.keys(CFG.pairs).find((p) => p.endsWith('/USDT')) ?? 'DEMO/USD', isLong: true, entry: '', stop: '', target: '', hours: '24' },
+  feedPrice: {} as Record<string, number>,
   reg: { name: '', fee: '10' },
   demoPrice: '',
   openAnalyst: undefined as Address | undefined,
@@ -186,35 +188,15 @@ async function refresh() {
     S.analysts.forEach((a, i) => { S.subs[a.address.toLowerCase()] = { until: Number(subs[i][0]), paid: S.subs[a.address.toLowerCase()]?.paid }; });
   }
   if (S.account) S.balance = await publicClient.getBalance({ address: S.account }).catch(() => undefined);
+  try {
+    const entries = Object.entries(CFG.pairs);
+    const rows = await publicClient.multicall({ contracts: entries.map(([, f]) => ({ address: f, abi: feedAbi, functionName: 'latestRoundData' })), allowFailure: true });
+    rows.forEach((r, i) => { if (r.status === 'success') S.feedPrice[entries[i][0]] = Number((r.result as readonly [bigint, bigint, bigint, bigint, bigint])[1]) / 1e8; });
+  } catch { /* ignore */ }
   try { S.feedOwner = await publicClient.readContract({ address: CFG.DemoFeed, abi: feedAbi, functionName: 'owner' }); } catch { /* ignore */ }
   S.loaded = true;
   render();
   void loadPokes();
-  void loadRounds();
-}
-
-const ROUND_ABI = [
-  { type: 'function', name: 'latestRoundData', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint80' }, { type: 'int256' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'uint80' }] },
-  { type: 'function', name: 'getRoundData', stateMutability: 'view', inputs: [{ type: 'uint80' }], outputs: [{ type: 'uint80' }, { type: 'int256' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'uint80' }] },
-] as const;
-let roundsAt = 0;
-async function loadRounds() {
-  // Recent rounds of each Chainlink feed: the exact price path the contract can settle on.
-  if (Date.now() - roundsAt < 60_000) return;
-  roundsAt = Date.now();
-  for (const [pair, feed] of Object.entries(CFG.pairs)) {
-    if (pair === 'DEMO/USD') continue;
-    try {
-      const [roundId] = await publicClient.readContract({ address: feed, abi: ROUND_ABI, functionName: 'latestRoundData' });
-      const ids = Array.from({ length: 120 }, (_, i) => roundId - BigInt(i)).filter((x) => x > 0n);
-      const rows = await publicClient.multicall({ contracts: ids.map((id) => ({ address: feed, abi: ROUND_ABI, functionName: 'getRoundData', args: [id] })), allowFailure: true });
-      const pts: [number, number][] = [];
-      rows.forEach((r) => { if (r.status === 'success') { const [, ans, , upd] = r.result as readonly [bigint, bigint, bigint, bigint, bigint]; if (ans > 0n && upd > 0n) pts.push([Number(upd), Number(ans) / 1e8]); } });
-      pts.sort((a, b) => a[0] - b[0]);
-      setPoints(pair, pts);
-    } catch { /* feed without history */ }
-  }
-  render();
 }
 
 async function loadPokes() {
@@ -356,8 +338,7 @@ function walletPill() {
   const net = onChain()
     ? `<span class="pill"><span class="dot"></span>BSC Testnet${S.balance !== undefined ? ` · ${(Number(S.balance) / 1e18).toFixed(3)} tBNB` : ''}</span>`
     : `<button class="pill warn" data-act="switch" title="Click to switch"><span class="dot"></span>${t('Wrong network · switch')}</button>`;
-  const h = parseInt(S.account.slice(2, 8), 16);
-  const fox = `<span class="idn" style="background:conic-gradient(from ${h % 360}deg, hsl(${h % 360} 70% 55%), hsl(${(h * 7) % 360} 70% 45%), hsl(${h % 360} 70% 55%))"></span>`;
+  const fox = `<img class="mm" src="${BASE}metamask.svg" alt="MetaMask" width="16" height="16">`;
   return `${net}<span class="pill acct" title="${S.account}">${fox}${short(S.account)}</span>`;
 }
 
@@ -451,12 +432,12 @@ function levelsBlock(s: Signal) {
 function chartBlock(s: Signal) {
   const pair = PAIR_NAMES[s.pair] ?? '';
   const c = S.clear[s.id.toString()];
-  const pts = pointsFor(pair, s.publishedAt, s.expiresAt, pokes[s.id.toString()] ?? []);
+  const candles = candlesFor(pair, s.publishedAt, s.expiresAt, pokes[s.id.toString()] ?? []);
   const lv = c ? { entry: Number(c.entry) / 1e8, stop: Number(c.stop) / 1e8, target: Number(c.target) / 1e8 } : undefined;
-  return `<div class="chart">${chartSVG(pts, lv, s.isLong, s.publishedAt, s.expiresAt, Number(s.lastPrice) / 1e8)}</div>`;
+  return `<div class="chart">${chartSVG(s.id.toString(), candles, lv, s.isLong, s.publishedAt, s.expiresAt, Number(s.lastPrice) / 1e8)}</div>`;
 }
 function coinLogo(pair: string) {
-  const u = COIN_LOGOS[pair];
+  const u = COIN_LOGOS[pair.split('/')[0]];
   return u ? `<img class="coin" src="${u}" alt="" width="22" height="22" loading="lazy">` : `<span class="coin demo">D</span>`;
 }
 function photo(a: { address: Address; name: string }, size = 40) {
@@ -476,8 +457,8 @@ function timeline(s: Signal) {
 }
 function badge(s: Signal) {
   if (s.status === 2) return `<span class="tag ${s.result === 1 ? 'win' : s.result === 2 || s.result === 4 ? 'loss' : ''}">${t(RESULT[s.result])}</span>`;
-  if (s.status === 1) return `<span class="tag open">${t('Sealed · awaiting proof')}</span>`;
-  return s.expiresAt * 1000 < Date.now() ? `<span class="tag">${t('Expired · seal pending')}</span>` : `<span class="tag open">${t('Open ·')} ${left(s.expiresAt)}</span>`;
+  if (s.status === 1) return `<span class="tag open">${t('Awaiting proof')}</span>`;
+  return s.expiresAt * 1000 < Date.now() ? `<span class="tag">${t('Expired')}</span>` : `<span class="tag open">${t('Open')} · ${left(s.expiresAt)}</span>`;
 }
 function signalCard(s: Signal, actions: string) {
   const an = S.analysts.find((a) => same(a.address, s.analyst));
@@ -487,7 +468,7 @@ function signalCard(s: Signal, actions: string) {
       <div class="pair">${coinLogo(PAIR_NAMES[s.pair] ?? '')}<b>${esc(PAIR_NAMES[s.pair] ?? short(s.pair))}</b><span class="${s.isLong ? 'up' : 'down'}">${s.isLong ? t('LONG') : t('SHORT')}</span><span class="muted mono">#${s.id}</span></div>
       ${badge(s)}
     </header>
-    <div class="who">${an ? photo(an, 22) : ''}<span>${an ? esc(an.name) : short(s.analyst)}${mine ? ` <span class="tag you">${t('you')}</span>` : ''} · <span class="muted">${ago(s.publishedAt)}</span> · <span class="muted">${t('last price')}</span> <span class="mono">${price(s.lastPrice)}</span></span></div>
+    <div class="who">${an ? photo(an, 22) : ''}<span>${an ? esc(an.name) : short(s.analyst)}${mine ? ` <span class="tag you">${t('you')}</span>` : ''} · <span class="muted">${ago(s.publishedAt)}</span> </span><span class="src" title="${t('Settlement source')}: ${t(sourceOf(PAIR_NAMES[s.pair] ?? ''))}"><span class="muted">${t('Settlement price')}</span> <span class="mono">${fmtP(Number(s.lastPrice) / 1e8)}</span></span></div>
     ${chartBlock(s)}
     ${levelsBlock(s)}
     ${timeline(s)}
@@ -501,7 +482,7 @@ const list = (sigs: Signal[], acts: (s: Signal) => string, empty: string) => (si
 function analystCard(a: Analyst, ctx: 'track' | 'follow') {
   const settled = a.wins + a.losses;
   const hit = settled ? Math.round((a.wins / settled) * 100) : 0;
-  const tot = a.wins + a.losses + a.notFilled + a.invalid || 1;
+  const tot = settled || 1;
   const sub = subOf(a.address);
   const active = subActive(a.address);
   const mine = same(a.address, S.account);
@@ -509,10 +490,10 @@ function analystCard(a: Analyst, ctx: 'track' | 'follow') {
     <div class="an-top">
       ${photo(a)}
       <div class="an-id"><b>${esc(a.name)}</b>${mine ? ` <span class="tag you">${t('you')}</span>` : ''}${a.active ? '' : ` <span class="tag">${t('inactive')}</span>`}<div class="muted mono">${short(a.address)}</div></div>
-      <div class="an-hit ${settled ? (hit >= 50 ? 'up' : 'down') : 'muted'}">${settled ? hit + '%' : '—'}<small>${t('hit rate')}</small></div>
+      <div class="an-hit ${settled ? (hit >= 50 ? 'up' : 'down') : 'muted'}">${settled ? hit + '%' : '—'}<small>${t('hit rate')} · ${a.wins}/${settled}</small></div>
     </div>
-    <div class="bar"><i class="w" style="width:${(a.wins / tot) * 100}%"></i><i class="l" style="width:${(a.losses / tot) * 100}%"></i><i class="n" style="width:${(a.notFilled / tot) * 100}%"></i></div>
-    <div class="an-stats"><span><b>${a.published}</b>${t('published')}</span><span><b class="up">${a.wins}</b>${t('wins')}</span><span><b class="down">${a.losses}</b>${t('losses')}</span><span><b>${a.notFilled}</b>${t('unfilled')}</span>${a.invalid ? `<span><b class="down">${a.invalid}</b>${t('invalid')}</span>` : ''}<span><b>${formatUnits(a.fee, 6)}</b>cUSDt / 30 d</span></div>
+    <div class="bar" title="${a.wins} ${t('wins')} · ${a.losses} ${t('losses')}">${settled ? `<i class="w" style="width:${(a.wins / tot) * 100}%"></i><i class="l" style="width:${(a.losses / tot) * 100}%"></i>` : `<i class="n" style="width:100%"></i>`}</div>
+    <div class="an-stats"><span><b>${a.published}</b>${t('published')}</span><span><b>${settled}</b>${t('settled')}</span><span><b class="up">${a.wins}</b>${t('wins')}</span><span><b class="down">${a.losses}</b>${t('losses')}</span><span><b>${a.notFilled}</b>${t('unfilled')}</span>${a.invalid ? `<span><b class="down">${a.invalid}</b>${t('invalid')}</span>` : ''}<span><b>${formatUnits(a.fee, 6)}</b>cUSDt / 30 d</span></div>
     ${ctx === 'follow' && !mine ? `<div class="acts">
       ${active ? `<span class="tag ${sub?.paid === false ? 'loss' : 'win'}">${t('Subscribed until')} ${when(sub!.until)}${sub?.paid === true ? ` · ${t('paid')}` : sub?.paid === false ? ` · ${t('NOT paid')}` : ''}</span>
         ${sub?.paid === undefined ? `<button class="btn ghost sm" data-act="checkPaid" data-a="${a.address}" ${S.busy ? 'disabled' : ''}>${t('Verify payment')}</button>` : ''}` : ''}
@@ -548,7 +529,11 @@ function analystView(m: Analyst | undefined) {
       <p class="sub">${t('Prices in USD. The levels are encrypted in your browser before they leave it; the contract checks their consistency on ciphertexts and stores only handles.')}</p>
       <details class="what"><summary>${t('What is a signal?')}</summary><p>${t('A signal is a trade idea with three prices: where to <b>enter</b>, where to cut the loss (<b>stop</b>) and where to take profit (<b>target</b>). Example: BNB long, enter at 850, stop 820, target 900. If the price reaches 900 before 820, the signal wins.')}</p></details>
       <div class="fields">
-        <div class="field"><label>${t('Pair')}</label><select data-form="pair">${Object.keys(CFG.pairs).map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
+        <div class="field"><label>${t('Pair')}</label><select data-form="pair">
+          <optgroup label="${t('Market')}">${Object.keys(CFG.pairs).filter((p) => hasMarket(p)).map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</optgroup>
+          <optgroup label="${t('Chainlink testnet')}">${Object.keys(CFG.pairs).filter((p) => !hasMarket(p) && p !== 'DEMO/USD').map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</optgroup>
+          <optgroup label="Demo"><option ${f.pair === 'DEMO/USD' ? 'selected' : ''}>DEMO/USD</option></optgroup></select>
+          <small class="hint">${t('Settlement price')}: <b class="mono">${S.feedPrice[f.pair] !== undefined ? fmtP(S.feedPrice[f.pair]) : '…'}</b> · ${t(sourceOf(f.pair))}</small></div>
         <div class="field"><label>${t('Direction')}</label><div class="seg"><button data-dir="1" class="long ${f.isLong ? 'on' : ''}">${t('LONG')}</button><button data-dir="0" class="short ${!f.isLong ? 'on' : ''}">${t('SHORT')}</button></div></div>
         <div class="field"><label>${t('Expires in (hours)')}</label><input data-form="hours" value="${esc(f.hours)}" inputmode="decimal"></div>
       </div>
@@ -619,10 +604,11 @@ function bind() {
     if (S.tab !== 'track' && !S.account) void run('Connecting', connect);
   }));
   document.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => (b.onclick = () => { setLang(b.dataset.lang as 'en' | 'es'); render(); }));
+  bindCharts();
   const help = document.querySelector<HTMLElement>('[data-help]');
   if (help) help.onclick = () => { S.welcome = true; render(); };
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => { S.openAnalyst = same(S.openAnalyst, b.dataset.open) ? undefined : (b.dataset.open as Address); render(); }));
-  document.querySelectorAll<HTMLInputElement>('[data-form]').forEach((i) => (i.oninput = () => { (S.form as Record<string, unknown>)[i.dataset.form!] = i.value; }));
+  document.querySelectorAll<HTMLInputElement>('[data-form]').forEach((i) => (i.oninput = () => { (S.form as Record<string, unknown>)[i.dataset.form!] = i.value; if (i.tagName === 'SELECT') render(); }));
   document.querySelectorAll<HTMLInputElement>('[data-reg]').forEach((i) => (i.oninput = () => { (S.reg as Record<string, string>)[i.dataset.reg!] = i.value; }));
   document.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach((b) => (b.onclick = () => { S.form.isLong = b.dataset.dir === '1'; render(); }));
   const demo = document.querySelector<HTMLInputElement>('[data-demo]');
@@ -648,6 +634,7 @@ function bind() {
 }
 
 document.documentElement.lang = lang;
+onChartData(() => { if (!S.busy && !document.activeElement?.matches('input')) render(); });
 render();
 void detectWallet().then(refresh).catch(fail);
 window.setInterval(() => { if (!S.busy && !document.activeElement?.matches('input')) render(); }, 30000);

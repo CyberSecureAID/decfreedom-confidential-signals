@@ -1,6 +1,6 @@
 // Minimal i18n: English is the source text; Spanish is looked up by the English string.
 export type Lang = 'en' | 'es';
-export let lang: Lang = (localStorage.getItem('cs-lang') as Lang) || (navigator.language.startsWith('es') ? 'es' : 'en');
+export let lang: Lang = (localStorage.getItem('cs-lang') as Lang) || 'en'; // English by default; Spanish only when chosen
 export function setLang(l: Lang) { lang = l; localStorage.setItem('cs-lang', l); document.documentElement.lang = l; }
 
 const ES: Record<string, string> = {
@@ -51,8 +51,8 @@ const ES: Record<string, string> = {
   'Published': 'Publicada', 'Open': 'Abierta', 'Sealed': 'Sellada', 'Verified': 'Verificada',
   'window closed': 'ventana cerrada', 'outcome → public': 'resultado → público', 'after expiry': 'al vencer', 'KMS proof': 'prueba KMS',
   'Pending': 'Pendiente', 'Win': 'Ganada', 'Loss': 'Perdida', 'Not filled': 'Sin llenar', 'Invalid': 'Inválida',
-  'Sealed · awaiting proof': 'Sellada · esperando prueba', 'Expired · seal pending': 'Vencida · falta sellar', 'Open ·': 'Abierta ·',
-  'expired': 'vencida', 'min left': 'min restantes', 'h left': 'h restantes', 'd left': 'd restantes',
+  'Awaiting proof': 'Esperando prueba', 'Expired': 'Vencida', 'Settlement price': 'Precio de liquidación', 'Market': 'Mercado', 'Chainlink testnet': 'Chainlink testnet', 'settled': 'liquidadas', 'Settlement source': 'Fuente de liquidación', 'Spot mirror (keeper, 10 min)': 'Espejo spot (keeper, 10 min)',
+  'expired': 'vencida', 'min left': 'min', 'h left': 'h', 'd left': 'd',
   'min ago': 'min', 'h ago': 'h', 'd ago': 'd',
   'last price': 'último precio', 'you': 'tú', 'inactive': 'inactivo',
   'Decrypt levels': 'Descifrar niveles', 'Decrypted': 'Descifrado', 'on-chain proof ↗': 'prueba en cadena ↗',
