@@ -1,37 +1,17 @@
-// 16:9 mini price chart per signal. Real pairs use Binance public klines (data-api.binance.vision,
-// no key, no geo-block); the DEMO pair uses the prices recorded by pokes. Levels are drawn only when
+// 16:9 mini price chart per signal. Prices come from the Chainlink aggregator the contract settles on
+// (recent rounds), or from the prices recorded by pokes for the DEMO pair. Levels are drawn only when
 // the viewer has decrypted them; nobody else can see where they are.
 import { t } from './i18n';
 
-const SYMBOLS: Record<string, string> = { 'BNB/USD': 'BNBUSDT', 'BTC/USD': 'BTCUSDT', 'ETH/USD': 'ETHUSDT', 'SOL/USD': 'SOLUSDT' };
-const cache = new Map<string, { at: number; pts: [number, number][] }>();
-const listeners = new Set<() => void>();
-export const onChartData = (fn: () => void) => { listeners.add(fn); };
 
+const cache = new Map<string, [number, number][]>();
 export type Levels = { entry: number; stop: number; target: number } | undefined;
-
-export function pointsFor(pair: string, from: number, to: number, fallback: [number, number][]): [number, number][] | undefined {
-  const sym = SYMBOLS[pair];
-  if (!sym) return fallback.length ? fallback : undefined;
-  const key = `${sym}:${Math.floor(from / 900)}`;
-  const c = cache.get(key);
-  if (c && Date.now() - c.at < 60_000) return c.pts;
-  if (!c) {
-    cache.set(key, { at: Date.now(), pts: [] });
-    const span = Math.max(to, Math.floor(Date.now() / 1000)) - from;
-    const iv = span <= 6 * 3600 ? '1m' : span <= 48 * 3600 ? '15m' : '1h';
-    const start = (from - 3600) * 1000;
-    fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${sym}&interval=${iv}&startTime=${start}&limit=500`)
-      .then((r) => r.json())
-      .then((rows: unknown[]) => {
-        const pts = (rows as [number, string, string, string, string][]).map((k) => [Math.floor(k[0] / 1000), parseFloat(k[4])] as [number, number]);
-        cache.set(key, { at: Date.now(), pts });
-        listeners.forEach((f) => f());
-      })
-      .catch(() => cache.set(key, { at: Date.now(), pts: fallback }));
-    return fallback.length ? fallback : undefined;
-  }
-  return c.pts.length ? c.pts : fallback.length ? fallback : undefined;
+/** Price points per pair, fed by main.ts from the same Chainlink feed the contract settles on. */
+export function setPoints(pair: string, pts: [number, number][]) { cache.set(pair, pts); }
+export function pointsFor(pair: string, from: number, _to: number, fallback: [number, number][]): [number, number][] | undefined {
+  const pts = (cache.get(pair) ?? []).filter((p) => p[0] >= from - 6 * 3600);
+  if (pts.length >= 2) return pts;
+  return fallback.length >= 2 ? fallback : undefined;
 }
 
 const fmt = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: v >= 1000 ? 0 : v >= 10 ? 2 : 4 });

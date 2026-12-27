@@ -19,7 +19,7 @@ import deployments from '../../deployments.bscTestnet.json';
 import { signalsAbi, tokenAbi, feedAbi } from './abi';
 import { encryptUint64s, publicDecryptWithProof, userDecrypt } from './fhe';
 import { t, lang, setLang } from './i18n';
-import { chartSVG, pointsFor, onChartData } from './chart';
+import { chartSVG, pointsFor, setPoints } from './chart';
 
 // ------------------------------------------------------------------ config
 const CFG = deployments as {
@@ -190,6 +190,31 @@ async function refresh() {
   S.loaded = true;
   render();
   void loadPokes();
+  void loadRounds();
+}
+
+const ROUND_ABI = [
+  { type: 'function', name: 'latestRoundData', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint80' }, { type: 'int256' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'uint80' }] },
+  { type: 'function', name: 'getRoundData', stateMutability: 'view', inputs: [{ type: 'uint80' }], outputs: [{ type: 'uint80' }, { type: 'int256' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'uint80' }] },
+] as const;
+let roundsAt = 0;
+async function loadRounds() {
+  // Recent rounds of each Chainlink feed: the exact price path the contract can settle on.
+  if (Date.now() - roundsAt < 60_000) return;
+  roundsAt = Date.now();
+  for (const [pair, feed] of Object.entries(CFG.pairs)) {
+    if (pair === 'DEMO/USD') continue;
+    try {
+      const [roundId] = await publicClient.readContract({ address: feed, abi: ROUND_ABI, functionName: 'latestRoundData' });
+      const ids = Array.from({ length: 120 }, (_, i) => roundId - BigInt(i)).filter((x) => x > 0n);
+      const rows = await publicClient.multicall({ contracts: ids.map((id) => ({ address: feed, abi: ROUND_ABI, functionName: 'getRoundData', args: [id] })), allowFailure: true });
+      const pts: [number, number][] = [];
+      rows.forEach((r) => { if (r.status === 'success') { const [, ans, , upd] = r.result as readonly [bigint, bigint, bigint, bigint, bigint]; if (ans > 0n && upd > 0n) pts.push([Number(upd), Number(ans) / 1e8]); } });
+      pts.sort((a, b) => a[0] - b[0]);
+      setPoints(pair, pts);
+    } catch { /* feed without history */ }
+  }
+  render();
 }
 
 async function loadPokes() {
@@ -623,7 +648,6 @@ function bind() {
 }
 
 document.documentElement.lang = lang;
-onChartData(() => { if (!S.busy) render(); });
 render();
 void detectWallet().then(refresh).catch(fail);
 window.setInterval(() => { if (!S.busy && !document.activeElement?.matches('input')) render(); }, 30000);

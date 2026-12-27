@@ -1,0 +1,12 @@
+import 'dotenv/config';
+import { readFileSync } from 'node:fs';
+import { createPublicClient, createWalletClient, http } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { bscTestnet } from 'viem/chains';
+const dep = JSON.parse(readFileSync('deployments.bscTestnet.json', 'utf8'));
+const abi = JSON.parse(readFileSync('artifacts/contracts/ConfidentialSignals.sol/ConfidentialSignals.json', 'utf8')).abi;
+const account = privateKeyToAccount(process.env.DEPLOYER_PRIVATE_KEY);
+const pc = createPublicClient({ chain: bscTestnet, transport: http(process.env.BSC_TESTNET_RPC_URL) });
+const wc = createWalletClient({ chain: bscTestnet, transport: http(process.env.BSC_TESTNET_RPC_URL), account });
+const hash = await wc.writeContract({ address: dep.ConfidentialSignals, abi, functionName: 'seal', args: [BigInt(process.argv[2])] });
+console.log((await pc.waitForTransactionReceipt({ hash })).status); process.exit(0);
