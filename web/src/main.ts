@@ -89,6 +89,7 @@ const S = {
   loaded: false,
   welcome: localStorage.getItem('cs-welcome') !== '1',
   walletHelp: false,
+  entered: false,
 };
 
 const publicClient: PublicClient = createPublicClient({ chain: bscTestnet, transport: http(RPC) });
@@ -370,7 +371,7 @@ function render() {
     <nav class="tabs" role="tablist">
       ${(Object.keys(TABS) as Tab[]).map((k) => `<button role="tab" class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${t(TABS[k])}</button>`).join('')}
     </nav>
-    ${!S.loaded ? `<div class="card empty">${t('Loading on-chain data…')}</div>` : S.tab === 'track' ? trackView() : S.tab === 'analyst' ? analystView(m) : S.tab === 'follower' ? followerView() : S.tab === 'keeper' ? keeperView() : verifyView()}
+    ${!S.loaded ? `<div class="skel-wrap" aria-busy="true" aria-label="${t('Loading on-chain data…')}"><div class="skel-row"><div class="skel sk-an"></div><div class="skel sk-an"></div></div><div class="skel-grid"><div class="skel sk-sig"></div><div class="skel sk-sig"></div><div class="skel sk-sig"></div></div></div>` : S.tab === 'track' ? trackView() : S.tab === 'analyst' ? analystView(m) : S.tab === 'follower' ? followerView() : S.tab === 'keeper' ? keeperView() : verifyView()}
     <details class="logbox"><summary>${t('Activity log')} <span class="muted">(${S.log.length})</span></summary>
       <div class="log">${S.log.map((l) => `<div class="${l.k ?? ''}"><span class="t">${l.t}</span>${esc(l.m)}</div>`).join('') || `<div class="muted">${t('Nothing yet')}</div>`}</div></details>
     ${footer()}
@@ -434,9 +435,9 @@ function hero() {
       <p>${t('Analysts publish signals whose entry, stop and target are encrypted with fully homomorphic encryption. Only paying followers can decrypt them. The contract settles each signal on the encrypted levels against a Chainlink price and publishes only the outcome, verified by the Zama KMS.')}</p>
     </div>
     <div class="facts">
-      <div class="fact"><b>${S.signals.length}</b><span>${t('signals on-chain')}</span></div>
-      <div class="fact"><b>${S.analysts.length}</b><span>${t('analysts')}</span></div>
-      <div class="fact"><b>${settled ? Math.round((wins / settled) * 100) + '%' : '—'}</b><span>${t('hit rate (settled)')}</span></div>
+      <div class="fact"><b data-n="${S.signals.length}">${S.signals.length}</b><span>${t('signals on-chain')}</span></div>
+      <div class="fact"><b data-n="${S.analysts.length}">${S.analysts.length}</b><span>${t('analysts')}</span></div>
+      <div class="fact"><b ${settled ? `data-n="${Math.round((wins / settled) * 100)}" data-suffix="%"` : ''}>${settled ? Math.round((wins / settled) * 100) + '%' : '—'}</b><span>${t('hit rate (settled)')}</span></div>
       <div class="fact"><b>0</b><span>${t('levels ever revealed publicly')}</span></div>
     </div>
   </section>`;
@@ -488,6 +489,17 @@ function walletHelp() {
     <ol class="wh-steps"><li>${t('Open MetaMask or Trust Wallet on your phone.')}</li><li>${t('Tap the Browser tab (bottom bar in MetaMask, Discover in Trust Wallet).')}</li><li>${t('Paste the link and open it.')}</li><li>${t('Tap Connect wallet and switch to BNB Smart Chain testnet when asked.')}</li></ol>
     <p class="wl-foot">${t('On a computer, install the MetaMask extension from')} <a href="https://metamask.io/download/" target="_blank" rel="noopener">metamask.io</a>.</p>
   </div></div>`;
+}
+
+// one-time entrance: staggered cards and counting numbers (never repeated on re-render)
+function enterOnce() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll<HTMLElement>('#app .sig, #app .an, #app .card, #app .fact').forEach((el, i) => { el.style.setProperty('--i', String(Math.min(i, 14))); el.classList.add('enter'); });
+  document.querySelectorAll<HTMLElement>('.fact b[data-n]').forEach((b) => {
+    const n = Number(b.dataset.n), suf = b.dataset.suffix ?? '', t0 = performance.now(), dur = 900;
+    const step = (now: number) => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); b.textContent = Math.round(n * e) + suf; if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
 }
 
 // ---- signal card
@@ -743,6 +755,7 @@ function bind() {
   if (tut) tut.onclick = () => { S.welcome = false; localStorage.setItem('cs-welcome', '1'); render(); startTour((tab) => { if (S.tab !== tab) { S.tab = tab; location.hash = tab; render(); } }, () => render()); };
   document.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => (b.onclick = () => { setLang(b.dataset.lang as 'en' | 'es'); render(); }));
   bindCharts();
+  if (S.loaded && !S.entered) { S.entered = true; enterOnce(); }
   const help = document.querySelector<HTMLElement>('[data-help]');
   if (help) help.onclick = () => { S.welcome = true; render(); };
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => { S.openAnalyst = same(S.openAnalyst, b.dataset.open) ? undefined : (b.dataset.open as Address); render(); }));
