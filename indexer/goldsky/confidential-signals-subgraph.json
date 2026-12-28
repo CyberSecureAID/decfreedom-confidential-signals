@@ -1,0 +1,17 @@
+{
+  "name": "confidential-signals/1.0.0",
+  "version": "1",
+  "abis": {
+    "confidentialsignals": {
+      "path": "./abis/confidentialsignals.json"
+    }
+  },
+  "instances": [
+    {
+      "abi": "confidentialsignals",
+      "address": "0x2420bf707c22bfbe7f962c13c24fa70ab0ae36f1",
+      "startBlock": 151043771,
+      "chain": "chapel"
+    }
+  ]
+}

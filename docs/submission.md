@@ -23,6 +23,7 @@ What is delivered.
 - Solidity contract (`ConfidentialSignals.sol`) on BSC testnet, Sourcify-verified, with per-signal oracle snapshot, ERC-7984 confidential payments, Ownable2Step and ReentrancyGuard.
 - dApp (Vite + viem + @fhevm/sdk): encryption in the browser, EIP-712 decryption permits, candlestick charts, English/Spanish, guided tour, "Verify it yourself" tab.
 - Permissionless keeper (GitHub Actions, every 10 min) that pokes, seals and finalizes with the KMS proof.
+- Goldsky instant subgraph indexing every contract event, consumed by the dApp (RPC fallback).
 - 17 end-to-end tests on the FHEVM mock, CI on every push.
 - CONFIDENTIALITY.md (data classification, flows, ACL invariants, trust model, limits) and SECURITY.md (self-review with two findings fixed before launch, gas table, mainnet checklist).
 

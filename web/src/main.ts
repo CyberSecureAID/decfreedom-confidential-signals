@@ -20,6 +20,7 @@ import deployments from '../../deployments.bscTestnet.json';
 import { signalsAbi, tokenAbi, feedAbi } from './abi';
 // The Zama SDK (and its WASM) is loaded only when a wallet action needs it, keeping first paint light.
 const fhe = () => import('./fhe');
+import { fetchIndexed, GOLDSKY_URL } from './indexer';
 import { t, lang, setLang } from './i18n';
 import { chartSVG, candlesFor, bindCharts, onChartData, hasMarket, fmtP, sourceOfChart } from './chart';
 import { startTour, endTour, tourActive } from './tour';
@@ -91,6 +92,7 @@ const S = {
   welcome: localStorage.getItem('cs-welcome') !== '1',
   walletHelp: false,
   entered: false,
+  indexer: undefined as 'goldsky' | 'rpc' | undefined,
   cipher: undefined as { sig: Signal; handles: [Hex, Hex, Hex] } | undefined,
   dayModal: undefined as string | undefined,
   dayTip: undefined as string | undefined,
@@ -259,17 +261,28 @@ function applyPreview() {
 }
 
 async function loadPokes() {
-  // Price path recorded on-chain by pokes (used for pairs without a public market, e.g. DEMO/USD).
+  // Price path recorded on-chain by pokes, and finalize proofs. Fast path: the Goldsky subgraph
+  // (full history in one request). Fallback: raw RPC logs over the last ~12k blocks.
   try {
-    const latest = await publicClient.getBlockNumber();
-    const CHUNK = 2000n, N = 6n; // ~12k blocks back, in RPC-friendly chunks
-    const ranges = Array.from({ length: Number(N) }, (_, i) => ({ fromBlock: latest - CHUNK * BigInt(i + 1) + 1n, toBlock: latest - CHUNK * BigInt(i) }));
-    const logs = (await Promise.all(ranges.map((r) => publicClient.getContractEvents({ ...C, eventName: 'SignalPoked', ...r }).catch(() => [])))).flat();
-    const fin = (await Promise.all(ranges.map((r) => publicClient.getContractEvents({ ...C, eventName: 'SignalFinalized', ...r }).catch(() => [])))).flat();
-    for (const l of fin) { const { id, result } = l.args as { id: bigint; result: number }; S.proofs[id.toString()] = { tx: l.transactionHash, block: l.blockNumber, result: Number(result) }; }
+    let logs: { args: { id: bigint; price: bigint; updatedAt: bigint } }[] = [];
+    let fin: { args: { id: bigint; result: number }; transactionHash: Hex; blockNumber: bigint }[] = [];
+    const ix = await fetchIndexed();
+    if (ix) {
+      S.indexer = 'goldsky';
+      logs = ix.pokes.map((p) => ({ args: { id: BigInt(p.idParam), price: BigInt(p.price), updatedAt: BigInt(p.updatedAt) } }));
+      fin = ix.finalized.map((f) => ({ args: { id: BigInt(f.idParam), result: Number(f.result) }, transactionHash: f.transactionHash_, blockNumber: BigInt(f.block_number) }));
+    } else {
+      S.indexer = 'rpc';
+      const latest = await publicClient.getBlockNumber();
+      const CHUNK = 2000n, N = 6n;
+      const ranges = Array.from({ length: Number(N) }, (_, i) => ({ fromBlock: latest - CHUNK * BigInt(i + 1) + 1n, toBlock: latest - CHUNK * BigInt(i) }));
+      logs = (await Promise.all(ranges.map((r) => publicClient.getContractEvents({ ...C, eventName: 'SignalPoked', ...r }).catch(() => [])))).flat() as typeof logs;
+      fin = (await Promise.all(ranges.map((r) => publicClient.getContractEvents({ ...C, eventName: 'SignalFinalized', ...r }).catch(() => [])))).flat() as typeof fin;
+    }
+    for (const l of fin) { const { id, result } = l.args; S.proofs[id.toString()] = { tx: l.transactionHash, block: l.blockNumber, result: Number(result) }; }
     const byId: Record<string, [number, number][]> = {};
     for (const l of logs) {
-      const { id, price: pr, updatedAt } = l.args as { id: bigint; price: bigint; updatedAt: bigint };
+      const { id, price: pr, updatedAt } = l.args;
       (byId[id.toString()] ??= []).push([Number(updatedAt), Number(pr) / 1e8]);
     }
     for (const s of S.signals) {
@@ -884,6 +897,8 @@ function verifyView() {
         ${row(t('Payment token (ERC-7984)'), TOKEN, `<a href="https://repo.sourcify.dev/97/${TOKEN}" target="_blank" rel="noopener">Sourcify</a>`)}
         ${Object.entries(CFG.pairs).filter(([p]) => !HIDDEN_PAIRS.has(p) && p !== 'DEMO/USD').map(([p, a]) => row(`Feed ${p}`, a, p.endsWith('/USD') ? 'Chainlink' : t('Spot mirror (keeper, 10 min)'))).join('')}
       </tbody></table>
+      <h3 class="h">${t('Event indexer')}</h3>
+      <table class="vt"><tbody><tr><td>Goldsky subgraph</td><td class="mono"><a href="${GOLDSKY_URL}" target="_blank" rel="noopener">confidential-signals-chapel/1.0.0</a></td><td>${S.indexer === 'goldsky' ? t('in use') : S.indexer === 'rpc' ? t('unreachable, RPC logs in use') : '…'}</td></tr></tbody></table>
       <h3 class="h">${t('Zama host contracts on BSC testnet')}</h3>
       <table class="vt"><tbody>${row('ACL', ZAMA.acl)}${row('FHEVM Executor', ZAMA.executor)}${row('KMS Verifier', ZAMA.kms)}${row('Input Verifier', ZAMA.inputVerifier)}</tbody></table>
     </div>
