@@ -11,6 +11,11 @@ jobs:
           node-version: 22
       - run: npm ci --force
       - run: npx hardhat build
+      - name: Check secret
+        env:
+          K: ${{ secrets.ETHERSCAN_API_KEY }}
+        run: |
+          if [ -z "$K" ]; then echo "::warning::ETHERSCAN_API_KEY secret is empty or missing (name must match exactly). Sourcify verification still runs."; else echo "ETHERSCAN_API_KEY present (${#K} chars)"; fi
       - name: Verify
         env:
           ETHERSCAN_API_KEY: ${{ secrets.ETHERSCAN_API_KEY }}
