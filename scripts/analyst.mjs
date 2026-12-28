@@ -39,7 +39,8 @@ function analyse(rows) {
   return { last, mean, atr, strength: Math.abs(last - mean) / atr, isLong: last >= mean };
 }
 
-const [count, analysts] = await Promise.all([pc.readContract({ ...C, functionName: 'signalCount' }), pc.readContract({ ...C, functionName: 'analystList' })]);
+const [count, aCount] = await Promise.all([pc.readContract({ ...C, functionName: 'signalCount' }), pc.readContract({ ...C, functionName: 'analystCount' })]);
+const analysts = aCount ? (await pc.multicall({ contracts: Array.from({ length: Number(aCount) }, (_, i) => ({ ...C, functionName: 'analystList', args: [BigInt(i)] })), allowFailure: false })) : [];
 if (!analysts.map((a) => a.toLowerCase()).includes(account.address.toLowerCase())) {
   const h = await wc.writeContract({ ...C, functionName: 'registerAnalyst', args: [NAME, parseUnits('10', 6)] });
   await pc.waitForTransactionReceipt({ hash: h }); log(`registered analyst ${NAME} (${account.address})`);
