@@ -3,15 +3,15 @@
 // can be left at any step with Exit, and switches tabs as it walks through every section.
 import { t, lang, setLang } from './i18n';
 
-export type TourStep = { tab: 'track' | 'analyst' | 'follower' | 'keeper' | 'verify'; sel: string; title: string; body: string };
+export type TourStep = { tab: 'signals' | 'track' | 'analyst' | 'follower' | 'keeper' | 'verify'; sel: string; title: string; body: string };
 
 const STEPS: TourStep[] = [
-  { tab: 'track', sel: '.facts', title: 'The numbers at a glance', body: 'Signals on-chain, analysts, hit rate of the settled signals, and the one that matters: zero levels ever revealed publicly.' },
-  { tab: 'track', sel: '.tabs', title: 'Four sections', body: 'Track record (public), Publish (analysts), Follow (subscribers) and Settlement (how outcomes are proven). You are on Track record now.' },
+  { tab: 'signals', sel: '.facts', title: 'The numbers at a glance', body: 'Signals on-chain, analysts, hit rate of the settled signals, and the one that matters: zero levels ever revealed publicly.' },
+  { tab: 'signals', sel: '.tabs', title: 'The sections', body: 'Signals (every signal), Track record (analysts and their score), Publish, Follow, Settlement and Verify. The search box filters by coin or analyst.' },
   { tab: 'track', sel: '.an', title: 'An analyst card', body: 'Hit rate counts only settled signals (wins vs losses). Unfilled signals are listed but do not count against anyone. Open the history to see every signal.' },
   { tab: 'track', sel: '.stats-card', title: 'Score over time', body: 'Built from on-chain outcomes only: +1 for each win, −1 for each loss, in the order they were verified. Nothing here can be edited by the analyst.' },
-  { tab: 'track', sel: '.sig', title: 'A signal card', body: 'Pair, direction and timing are public. The three levels show as dots because they are FHE-encrypted. The chart is the live market; the lines appear only for people allowed to decrypt.' },
-  { tab: 'track', sel: '.sig .tl', title: 'Lifecycle', body: 'Published → Open (price pokes) → Sealed (encrypted outcome made publicly decryptable) → Verified (KMS signatures checked on-chain).' },
+  { tab: 'signals', sel: '.sig', title: 'A signal card', body: 'Pair, direction and timing are public. The three levels show as dots because they are FHE-encrypted. The chart is the live market; the lines appear only for people allowed to decrypt.' },
+  { tab: 'signals', sel: '.sig .tl', title: 'Lifecycle', body: 'Published → Open (price pokes) → Sealed (encrypted outcome made publicly decryptable) → Verified (KMS signatures checked on-chain).' },
   { tab: 'analyst', sel: '.card:nth-of-type(1)', title: 'Register', body: 'One transaction with a public name and a monthly fee in cUSDt. Nothing about your future signals is public.' },
   { tab: 'analyst', sel: '[data-act="publish"]', title: 'Publish', body: 'Entry, stop and target are encrypted in your browser with the Zama SDK before anything leaves it. The contract checks their consistency on ciphertexts. MetaMask asks once, to send the transaction.' },
   { tab: 'follower', sel: '.howto', title: 'Follow in three steps', body: 'Get test cUSDt from the faucet, subscribe (allow once, then pay) and decrypt. The payment amount and your paid flag are encrypted too.' },

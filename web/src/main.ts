@@ -53,8 +53,8 @@ const sourceOf = (pair: string) => (pair === 'DEMO/USD' ? 'Demo feed' : pair.end
 const HIDDEN_PAIRS = new Set(['BNB/USDT', 'BTC/USDT', 'ETH/USDT']); // mirrors kept on-chain, Chainlink pairs preferred in the UI
 const visiblePairs = () => Object.keys(CFG.pairs).filter((p) => !HIDDEN_PAIRS.has(p));
 const DECFREEDOM = 'https://decfreedom.com';
-type Tab = 'track' | 'analyst' | 'follower' | 'keeper' | 'verify';
-const TABS: Record<Tab, string> = { track: 'Track record', analyst: 'Publish', follower: 'Follow', keeper: 'Settlement', verify: 'Verify' };
+type Tab = 'signals' | 'track' | 'analyst' | 'follower' | 'keeper' | 'verify';
+const TABS: Record<Tab, string> = { signals: 'Signals', track: 'Track record', analyst: 'Publish', follower: 'Follow', keeper: 'Settlement', verify: 'Verify' };
 const ZAMA = { acl: '0x9Adac873Ae2f737AF011f0778305Cff0B220ac36', executor: '0x24f6bBCd97E2FE90E43cb9C32B89A9828d8Ece08', kms: '0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB', inputVerifier: '0xDd378841F0125656b97818d9d371e1027Df4c424' };
 const pokes: Record<string, [number, number][]> = {};
 
@@ -68,7 +68,8 @@ type Analyst = {
   published: number; wins: number; losses: number; notFilled: number; invalid: number;
 };
 const S = {
-  tab: ((['track', 'analyst', 'follower', 'keeper', 'verify'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'track') as Tab),
+  tab: ((['signals', 'track', 'analyst', 'follower', 'keeper', 'verify'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'signals') as Tab),
+  q: '',
   proofs: {} as Record<string, { tx: Hex; block: bigint; result: number }>,
   account: undefined as Address | undefined,
   chainId: undefined as number | undefined,
@@ -411,8 +412,9 @@ function render() {
     ${S.account && onChain() ? starter(m) : ''}
     <nav class="tabs" role="tablist">
       ${(Object.keys(TABS) as Tab[]).map((k) => `<button role="tab" class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${t(TABS[k])}</button>`).join('')}
+      <label class="search"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input data-search value="${esc(S.q)}" placeholder="${t('Search coin or analyst')}" aria-label="${t('Search coin or analyst')}">${S.q ? `<button type="button" class="sx" data-search-clear aria-label="Clear">✕</button>` : ''}</label>
     </nav>
-    ${!S.loaded ? `<div class="skel-wrap" aria-busy="true" aria-label="${t('Loading on-chain data…')}"><div class="skel-row"><div class="skel sk-an"></div><div class="skel sk-an"></div></div><div class="skel-grid"><div class="skel sk-sig"></div><div class="skel sk-sig"></div><div class="skel sk-sig"></div></div></div>` : S.tab === 'track' ? trackView() : S.tab === 'analyst' ? analystView(m) : S.tab === 'follower' ? followerView() : S.tab === 'keeper' ? keeperView() : verifyView()}
+    ${!S.loaded ? `<div class="skel-wrap" aria-busy="true" aria-label="${t('Loading on-chain data…')}"><div class="skel-row"><div class="skel sk-an"></div><div class="skel sk-an"></div></div><div class="skel-grid"><div class="skel sk-sig"></div><div class="skel sk-sig"></div><div class="skel sk-sig"></div></div></div>` : S.tab === 'signals' ? signalsView() : S.tab === 'track' ? trackView() : S.tab === 'analyst' ? analystView(m) : S.tab === 'follower' ? followerView() : S.tab === 'keeper' ? keeperView() : verifyView()}
     <details class="logbox"><summary>${t('Activity log')} <span class="muted">(${S.log.length})</span></summary>
       <div class="log">${S.log.map((l) => `<div class="${l.k ?? ''}"><span class="t">${l.t}</span>${esc(l.m)}</div>`).join('') || `<div class="muted">${t('Nothing yet')}</div>`}</div></details>
     ${footer()}
@@ -820,10 +822,21 @@ function bindScore() {
 }
 
 // ---- views
+// search: coin (pair base), full pair, analyst name or address prefix
+const matchQ = (s: Signal) => { const q = S.q.trim().toLowerCase(); if (!q) return true; const pair = (PAIR_NAMES[s.pair] ?? '').toLowerCase(); const an = S.analysts.find((a) => same(a.address, s.analyst)); return pair.includes(q) || (an?.name.toLowerCase().includes(q) ?? false) || s.analyst.toLowerCase().startsWith(q) || `#${s.id}` === q; };
+const matchA = (a: Analyst) => { const q = S.q.trim().toLowerCase(); return !q || a.name.toLowerCase().includes(q) || a.address.toLowerCase().startsWith(q) || S.signals.some((s) => same(s.analyst, a.address) && (PAIR_NAMES[s.pair] ?? '').toLowerCase().includes(q)); };
+const filteredSignals = () => S.signals.filter(matchQ);
+const filteredAnalysts = () => S.analysts.filter(matchA);
+
+function signalsView() {
+  const open = filteredSignals().filter((s) => s.status === 0 && s.expiresAt * 1000 > Date.now()), rest = filteredSignals().filter((s) => !(s.status === 0 && s.expiresAt * 1000 > Date.now()));
+  return `<section class="card"><h2>${t('Open signals')} <span class="muted">(${open.length})</span></h2><p class="sub">${t('Every signal is a public fact; its levels are not. Outcomes appear only after the Zama KMS proof is verified on-chain.')}</p>
+    ${list(open, decryptBtn, S.q ? t('Nothing matches your search.') : t('No open signals right now.'))}</section>
+    <section class="card" style="margin-top:14px"><h2>${t('Settled & pending')} <span class="muted">(${rest.length})</span></h2>
+    ${list(rest, decryptBtn, S.q ? t('Nothing matches your search.') : t('No settled signals yet.'))}</section>`;
+}
 function trackView() {
-  return `<section class="grid two">${S.analysts.map((a) => analystCard(a, 'track') + statsCard(a)).join('') || `<div class="card empty">${t('No analysts yet. Be the first: Publish tab.')}</div>`}</section>
-    <section class="card" style="margin-top:14px"><h2>${t('All signals')}</h2><p class="sub">${t('Every signal is a public fact; its levels are not. Outcomes appear only after the Zama KMS proof is verified on-chain.')}</p>
-    ${list(S.signals, decryptBtn, t('No signals yet.'))}</section>`;
+  return `<section class="grid two">${filteredAnalysts().map((a) => analystCard(a, 'track') + statsCard(a)).join('') || `<div class="card empty">${S.q ? t('Nothing matches your search.') : t('No analysts yet. Be the first: Publish tab.')}</div>`}</section>`;
 }
 
 function analystView(m: Analyst | undefined) {
@@ -837,7 +850,7 @@ function analystView(m: Analyst | undefined) {
       : `<h2>${t('1 · Register as analyst')}</h2><p class="sub">${t('Your name and fee are public. Your signals never are.')}</p>
         <div class="fields"><div class="field"><label>${t('Public name')}</label><input data-reg="name" value="${esc(S.reg.name)}" placeholder="Atlas" maxlength="32"></div>
         <div class="field"><label>${t('Fee (cUSDt / 30 days)')}</label><input data-reg="fee" value="${esc(S.reg.fee)}" inputmode="decimal"></div></div>
-        <button class="btn solid" data-act="register" ${S.busy || !S.account || !onChain() ? 'disabled' : ''}>${t('Register')}</button>`}
+        <div class="card-foot"><span></span><button class="btn solid" data-act="register" ${S.busy || !S.account || !onChain() ? 'disabled' : ''}>${t('Register')}</button></div>`}
     </div>
     <div class="card">
       <h2>${m ? t('Publish a confidential signal') : t('2 · Publish a confidential signal')}</h2>
@@ -854,8 +867,7 @@ function analystView(m: Analyst | undefined) {
         <div class="field"><label>${t('Stop')}</label><div class="unit"><input data-form="stop" value="${esc(f.stop)}" placeholder="${f.stopPct ? (f.isLong ? '0.6' : '0.6') : (f.isLong ? t('below entry') : t('above entry'))}" inputmode="decimal"><button type="button" class="ut ${f.stopPct ? 'pct' : ''}" data-unit="stopPct" title="${t('Switch between price and percent')}">${f.stopPct ? '%' : '$'}</button></div>${f.stopPct && resolved(f, 'stop') ? `<small class="hint">= $${resolved(f, 'stop')!.toLocaleString('en-US', { maximumFractionDigits: 4 })}</small>` : ''}</div>
         <div class="field"><label>${t('Target')}</label><div class="unit"><input data-form="target" value="${esc(f.target)}" placeholder="${f.targetPct ? '1.2' : (f.isLong ? t('above entry') : t('below entry'))}" inputmode="decimal"><button type="button" class="ut ${f.targetPct ? 'pct' : ''}" data-unit="targetPct" title="${t('Switch between price and percent')}">${f.targetPct ? '%' : '$'}</button></div>${f.targetPct && resolved(f, 'target') ? `<small class="hint">= $${resolved(f, 'target')!.toLocaleString('en-US', { maximumFractionDigits: 4 })}</small>` : ''}</div>
       </div>
-      <button class="btn solid" data-act="publish" ${S.busy || !m ? 'disabled' : ''}>${t('Encrypt & publish')}</button>
-      ${!m ? `<p class="note">${t('Register first (left).')}</p>` : `<p class="note">${t('Encryption happens locally with no prompt; MetaMask asks once to send the transaction.')}</p>`}
+      <div class="card-foot">${!m ? `<p class="note">${t('Register first (left).')}</p>` : `<p class="note">${t('Encryption happens locally with no prompt; MetaMask asks once to send the transaction.')}</p>`}<button class="btn solid" data-act="publish" ${S.busy || !m ? 'disabled' : ''}>${t('Encrypt & publish')}</button></div>
     </div>
   </section>
   <section class="card" style="margin-top:14px"><h2>${t('My signals')}</h2><p class="sub">${t('You can always decrypt your own levels and close a signal early.')}</p>
@@ -865,9 +877,9 @@ function analystView(m: Analyst | undefined) {
 function followerView() {
   const subbed = S.analysts.filter((a) => subActive(a.address));
   const followed = S.signals.filter((s) => subbed.some((a) => same(a.address, s.analyst)));
-  const feat = subbed[0] ?? S.analysts[0];
-  const featActive = feat ? subActive(feat.address) : false;
-  const hero = feat ? `<section class="follow-hero">
+  const heroOf = (feat: Analyst) => {
+    const featActive = subActive(feat.address);
+    return `<section class="follow-hero">
     <div class="fh-left">
       ${photo(feat, 128)}
       <div class="fh-name"><b>${esc(feat.name)}</b><span class="mono muted">${short(feat.address)}</span></div>
@@ -876,21 +888,22 @@ function followerView() {
       ${featActive ? `<span class="fh-state up">${t('Subscribed')} · ${left(subOf(feat.address)!.until)}</span>` : `<span class="fh-state muted">${t('Not subscribed')}</span>`}
     </div>
     <div class="fh-right">
+      <button class="btn ghost sm fh-faucet" data-act="faucet" ${S.busy || !S.account ? 'disabled' : ''}>${t('Faucet · 1,000 cUSDt')}</button>
       <div class="eyebrow">${t('Follow an analyst')}</div>
       <h2>${t('Pay in confidential cUSDt. Decrypt only what you paid for.')}</h2>
       <ol class="flow">
-        <li><i>1</i><div><b>${t('Get test tokens')}</b><p>${t('cUSDt is an ERC-7984 confidential token: even balances are encrypted.')} ${t('You also need a little tBNB for gas:')} <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noopener">${t('official BNB testnet faucet')}</a>.</p><button class="btn ghost sm" data-act="faucet" ${S.busy || !S.account ? 'disabled' : ''}>${t('Faucet · 1,000 cUSDt')}</button></div></li>
+        <li><i>1</i><div><b>${t('Get test tokens')}</b><p>${t('cUSDt is an ERC-7984 confidential token: even balances are encrypted.')} ${t('You also need a little tBNB for gas:')} <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noopener">${t('official BNB testnet faucet')}</a>. ${t('The faucet button is at the top right.')}</p></div></li>
         <li><i>2</i><div><b>${t('Subscribe')}</b><p>${t('Two prompts: allow the contract to charge once, then pay. The amount moved is encrypted; the contract keeps an encrypted <i>paid</i> flag.')}</p></div></li>
         <li><i>3</i><div><b>${t('Decrypt')}</b><p>${t('Open any signal of that analyst and press <b>Decrypt levels</b>. You sign one permit per session; the KMS re-encrypts the levels for your browser only.')}</p></div></li>
       </ol>
     </div>
-  </section>` : '';
+  </section>`;
+  };
+  const hero = filteredAnalysts().map(heroOf).join('');
   return `${hero}
-    <h2 class="h">${t('Analysts')}</h2>
-    <section class="grid two">${S.analysts.map((a) => analystCard(a, 'follow') + statsCard(a)).join('') || `<div class="card empty">${t('No analysts yet.')}</div>`}</section>
     <h2 class="h">${subbed.length ? t('Signals from analysts you follow') : t('All signals')}</h2>
     <p class="sub">${t('Without a paid subscription the decryption returns zeros, never the levels.')}</p>
-    ${list(subbed.length ? followed : S.signals, decryptBtn, t('Nothing yet.'))}`;
+    ${list((subbed.length ? followed : S.signals).filter(matchQ), decryptBtn, t('Nothing yet.'))}`;
 }
 
 function keeperView() {
@@ -982,6 +995,9 @@ function bind() {
   const help = document.querySelector<HTMLElement>('[data-help]');
   if (help) help.onclick = () => { S.welcome = true; render(); };
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => { S.openAnalyst = same(S.openAnalyst, b.dataset.open) ? undefined : (b.dataset.open as Address); render(); }));
+  const sb = document.querySelector<HTMLInputElement>('[data-search]');
+  if (sb) { sb.oninput = () => { S.q = sb.value; const pos = sb.selectionStart; render(); const nb = document.querySelector<HTMLInputElement>('[data-search]'); if (nb) { nb.focus(); nb.setSelectionRange(pos, pos); } }; }
+  const sc = document.querySelector<HTMLElement>('[data-search-clear]'); if (sc) sc.onclick = () => { S.q = ''; render(); };
   const ddt = document.querySelector<HTMLElement>('[data-dd-toggle]'); if (ddt) ddt.onclick = (e) => { e.stopPropagation(); S.ddOpen = !S.ddOpen; render(); };
   document.querySelectorAll<HTMLElement>('[data-pair]').forEach((b) => (b.onclick = () => { S.form.pair = b.dataset.pair!; S.ddOpen = false; render(); }));
   document.querySelectorAll<HTMLElement>('[data-unit]').forEach((b) => (b.onclick = () => { const k = b.dataset.unit as 'stopPct' | 'targetPct'; S.form[k] = !S.form[k]; render(); }));

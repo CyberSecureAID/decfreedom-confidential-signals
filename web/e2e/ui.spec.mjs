@@ -5,7 +5,7 @@
 import { test, expect } from '@playwright/test';
 
 const BASE = process.env.E2E_BASE ?? 'http://127.0.0.1:4173/';
-const views = ['track', 'analyst', 'follower', 'keeper', 'verify'];
+const views = ['signals', 'track', 'analyst', 'follower', 'keeper', 'verify'];
 
 async function open(page, path = '?preview=1') {
   const errors = [];
@@ -31,6 +31,7 @@ test.describe('desktop', () => {
     }
     await page.click('.tabs [data-tab="track"]');
     await expect(page.locator('.sbar').first()).toBeVisible();
+    await page.fill('[data-search]', 'btc'); await page.waitForTimeout(200); await expect(page.locator('.an').first()).toBeVisible(); await page.fill('[data-search]', '');
     await page.locator('.sbar').first().click();
     await expect(page.locator('.day-modal')).toBeVisible();
     await page.screenshot({ path: 'e2e-out/desktop-day-modal.png' });
