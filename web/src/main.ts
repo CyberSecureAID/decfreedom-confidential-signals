@@ -90,6 +90,9 @@ const S = {
   welcome: localStorage.getItem('cs-welcome') !== '1',
   walletHelp: false,
   entered: false,
+  cipher: undefined as { sig: Signal; handles: [Hex, Hex, Hex] } | undefined,
+  dayModal: undefined as string | undefined,
+  dayTip: undefined as string | undefined,
 };
 
 const publicClient: PublicClient = createPublicClient({ chain: bscTestnet, transport: http(RPC) });
@@ -209,6 +212,13 @@ async function refresh() {
     rows.forEach((r, i) => { if (r.status === 'success') S.feedPrice[entries[i][0]] = Number((r.result as readonly [bigint, bigint, bigint, bigint, bigint])[1]) / 1e8; });
   } catch { /* ignore */ }
   try { S.feedOwner = await publicClient.readContract({ address: CFG.DemoFeed, abi: feedAbi, functionName: 'owner' }); } catch { /* ignore */ }
+  try {
+    const latest = S.signals.slice().sort((a, b) => b.publishedAt - a.publishedAt)[0];
+    if (latest && S.cipher?.sig.id !== latest.id) {
+      const h = (await publicClient.readContract({ ...C, functionName: 'getSignalHandles', args: [latest.id] })) as unknown as readonly [Hex, Hex, Hex];
+      S.cipher = { sig: latest, handles: [h[0], h[1], h[2]] };
+    }
+  } catch { /* cipher card falls back to the outcome handle */ }
   S.loaded = true;
   if (PREVIEW) applyPreview();
   render();
@@ -226,6 +236,7 @@ function applyPreview() {
   const plan: [number, boolean, number][] = [ // [days ago, long?, result]
     [21, true, 1], [20, false, 1], [19, true, 2], [18, true, 1], [17, false, 1], [16, true, 3], [15, false, 2], [14, true, 1], [13, true, 1], [12, false, 1],
     [11, true, 2], [10, false, 1], [9, true, 1], [8, true, 1], [7, false, 2], [6, true, 1], [5, false, 1], [4, true, 1], [3, true, 2], [2, false, 1],
+    [9, false, 1], [9, true, 2], [4, false, 1], [4, true, 1], [4, false, 2], [14, false, 1],
   ];
   const base: Record<string, number> = { 'BNB/USD': 467, 'BTC/USD': 49650, 'ETH/USD': 1588, 'SOL/USDT': 60.3 };
   const sigs: Signal[] = plan.map(([d, isLong, result], i) => {
@@ -377,6 +388,7 @@ function render() {
     ${footer()}
     ${S.welcome ? welcome() : ''}
     ${S.walletHelp ? walletHelp() : ''}
+    ${S.dayModal ? dayModalView() : ''}
     ${PREVIEW ? '<div class="preview-badge">Illustrative data · preview mode</div>' : ''}
     ${S.toast ? `<div class="toast ${S.toast.k}">${esc(S.toast.m)}</div>` : ''}
     ${S.busy ? `<div class="busy"><span class="spin"></span>${esc(S.busy)}…</div>` : ''}`;
@@ -434,13 +446,68 @@ function hero() {
       <h1>${t('Verifiable track records, <em>without revealing the strategy</em>.')}</h1>
       <p>${t('Analysts publish signals whose entry, stop and target are encrypted with fully homomorphic encryption. Only paying followers can decrypt them. The contract settles each signal on the encrypted levels against a Chainlink price and publishes only the outcome, verified by the Zama KMS.')}</p>
     </div>
-    <div class="facts">
-      <div class="fact"><b data-n="${S.signals.length}">${S.signals.length}</b><span>${t('signals on-chain')}</span></div>
-      <div class="fact"><b data-n="${S.analysts.length}">${S.analysts.length}</b><span>${t('analysts')}</span></div>
-      <div class="fact"><b ${settled ? `data-n="${Math.round((wins / settled) * 100)}" data-suffix="%"` : ''}>${settled ? Math.round((wins / settled) * 100) + '%' : '—'}</b><span>${t('hit rate (settled)')}</span></div>
-      <div class="fact"><b>0</b><span>${t('levels ever revealed publicly')}</span></div>
-    </div>
+    ${cipherCard()}
+  </section>
+  <section class="facts">
+    <div class="fact"><b data-n="${S.signals.length}">${S.signals.length}</b><span>${t('signals on-chain')}</span></div>
+    <div class="fact"><b data-n="${S.analysts.length}">${S.analysts.length}</b><span>${t('analysts')}</span></div>
+    <div class="fact"><b ${settled ? `data-n="${Math.round((wins / settled) * 100)}" data-suffix="%"` : ''}>${settled ? Math.round((wins / settled) * 100) + '%' : '—'}</b><span>${t('hit rate (settled)')}</span></div>
+    <div class="fact"><b>0</b><span>${t('levels ever revealed publicly')}</span></div>
   </section>`;
+}
+
+// ---- signature piece: a real signal whose levels are shown as living ciphertext.
+// Hovering "tries" to decrypt and is denied: the product idea as an image.
+function cipherCard() {
+  const c = S.cipher;
+  const sig = c?.sig ?? S.signals.slice().sort((a, b) => b.publishedAt - a.publishedAt)[0];
+  const pair = sig ? (PAIR_NAMES[sig.pair] ?? '') : 'BNB/USD';
+  const handles = c?.handles ?? [sig?.outcomeHandle ?? '0x', '0x', '0x'];
+  const an = sig ? S.analysts.find((a) => same(a.address, sig.analyst)) : undefined;
+  const row = (k: string, h: string) => `<div class="cf-row"><span class="cf-k">${t(k)}</span><code class="cf-v" data-h="${h}">${'·'.repeat(14)}</code></div>`;
+  return `<div class="cipher" data-cipher tabindex="0" aria-label="${t('Encrypted levels of the latest signal')}">
+    <div class="cf-top"><div class="pair">${sig ? coinLogo(pair) : ''}<b>${esc(pair)}</b>${sig ? `<span class="${sig.isLong ? 'up' : 'down'}">${sig.isLong ? t('LONG') : t('SHORT')}</span><span class="muted mono">#${sig.id}</span>` : ''}</div><span class="tag lock">FHE · euint64</span></div>
+    <div class="cf-who muted">${an ? `${esc(an.name)} · ` : ''}${sig ? ago(sig.publishedAt) : ''}</div>
+    <div class="cf-rows">${row('Entry', handles[0])}${row('Stop', handles[1])}${row('Target', handles[2])}</div>
+    <div class="cf-foot"><div class="cf-bar"><i></i></div><span class="cf-msg">${matchMedia('(hover: none)').matches ? t('Tap to try to decrypt') : t('Hover to try to decrypt')}</span></div>
+  </div>`;
+}
+
+let cipherTimer: number | undefined;
+function mountCipher() {
+  if (cipherTimer) { clearInterval(cipherTimer); cipherTimer = undefined; }
+  const root = document.querySelector<HTMLElement>('[data-cipher]');
+  if (!root) return;
+  const vals = [...root.querySelectorAll<HTMLElement>('.cf-v')];
+  const glyph = '0123456789abcdef';
+  const pool = (el: HTMLElement) => { const h = (el.dataset.h ?? '').replace(/^0x/, ''); return h.length > 8 ? h : glyph; };
+  const chars = vals.map((el) => Array.from({ length: 14 }, (_, i) => pool(el)[(i * 7) % pool(el).length]));
+  const paint = () => vals.forEach((el, k) => { el.textContent = chars[k].join(''); });
+  let busy = false;
+  const tick = () => {
+    if (document.hidden || busy) return;
+    vals.forEach((el, k) => { const p = pool(el); for (let n = 0; n < 2; n++) { const i = Math.floor(Math.random() * 14); chars[k][i] = p[Math.floor(Math.random() * p.length)]; } });
+    paint();
+  };
+  paint();
+  cipherTimer = window.setInterval(tick, 110);
+  const msg = root.querySelector<HTMLElement>('.cf-msg')!; const bar = root.querySelector<HTMLElement>('.cf-bar i')!;
+  const attempt = () => {
+    if (busy) return; busy = true;
+    root.classList.add('trying'); root.classList.remove('denied');
+    msg.textContent = t('Requesting decryption from the Zama KMS…'); bar.style.width = '0%';
+    requestAnimationFrame(() => { bar.style.width = '68%'; });
+    window.setTimeout(() => { msg.textContent = t('ACL check: caller has no subscription'); }, 700);
+    window.setTimeout(() => {
+      root.classList.remove('trying'); root.classList.add('denied'); bar.style.width = '100%';
+      msg.textContent = t('Denied · levels stay encrypted');
+      vals.forEach((el) => { el.textContent = '████ ████ ████'; });
+    }, 1400);
+    window.setTimeout(() => { root.classList.remove('denied'); bar.style.width = '0%'; msg.textContent = matchMedia('(hover: none)').matches ? t('Tap to try to decrypt') : t('Hover to try to decrypt'); busy = false; }, 3200);
+  };
+  root.addEventListener('mouseenter', attempt);
+  root.addEventListener('click', attempt);
+  root.addEventListener('focus', attempt);
 }
 
 function starter(m: Analyst | undefined) {
@@ -588,31 +655,96 @@ function analystCard(a: Analyst, ctx: 'track' | 'follow') {
 }
 
 // ---- stats card (real on-chain outcomes only)
+type DayGroup = { key: string; label: string; wins: Signal[]; losses: Signal[]; net: number; cum: number };
+function dayGroups(sigs: Signal[]): DayGroup[] {
+  const m = new Map<string, DayGroup>(); let cum = 0;
+  for (const s of sigs) {
+    const d = new Date(s.expiresAt * 1000); const key = d.toISOString().slice(0, 10);
+    let g = m.get(key); if (!g) { g = { key, label: d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }), wins: [], losses: [], net: 0, cum: 0 }; m.set(key, g); }
+    if (s.result === 1) { g.wins.push(s); g.net++; cum++; } else { g.losses.push(s); g.net--; cum--; }
+    g.cum = cum;
+  }
+  return [...m.values()];
+}
+
+// Diverging daily bars (wins up, losses down) + cumulative score line.
+function scoreSVG(groups: DayGroup[], analyst: Address) {
+  const W = 520, H = 156, L = 8, R = 36, T = 12, B = 30;
+  const maxUp = Math.max(1, ...groups.map((g) => g.wins.length)), maxDn = Math.max(1, ...groups.map((g) => g.losses.length));
+  const lo = -maxDn, hi = maxUp;
+  const Y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const cums = groups.map((g) => g.cum); const cLo = Math.min(0, ...cums), cHi = Math.max(1, ...cums);
+  const YC = (v: number) => T + 4 + (1 - (v - cLo) / (cHi - cLo)) * (H - T - B - 8);
+  const n = groups.length; const slot = (W - L - R) / Math.max(n, 6); const bw = Math.max(10, Math.min(34, slot * 0.6));
+  const X = (i: number) => L + slot * i + slot / 2;
+  const seg = (x: number, v0: number, v1: number, cls: string, k: number) => `<rect x="${(x - bw / 2).toFixed(1)}" y="${Math.min(Y(v0), Y(v1)).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(Y(v0) - Y(v1)) - 1.5).toFixed(1)}" rx="2.5" class="seg ${cls}" style="--k:${k}"/>`;
+  const bars = groups.map((g, i) => {
+    const x = X(i); let parts = '';
+    g.wins.forEach((_, k) => { parts += seg(x, k, k + 1, 'w', k); });
+    g.losses.forEach((_, k) => { parts += seg(x, -k, -k - 1, 'l', k); });
+    return `<g class="sbar" data-day="${g.key}" data-an="${analyst}" tabindex="0" role="button" aria-label="${g.label}: ${g.wins.length} ${t('wins')}, ${g.losses.length} ${t('losses')}"><rect class="hit" x="${(x - slot / 2).toFixed(1)}" y="${T}" width="${slot.toFixed(1)}" height="${H - T - B}"/>${parts}<text x="${x.toFixed(1)}" y="${H - 9}" text-anchor="middle" class="ax">${n <= 10 || i % Math.ceil(n / 8) === 0 ? g.label : ''}</text></g>`;
+  }).join('');
+  const line = groups.map((g, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${YC(g.cum).toFixed(1)}`).join(' ');
+  const last = groups[n - 1];
+  return `<svg viewBox="0 0 ${W} ${H}" class="score">
+    <line x1="${L}" x2="${W - R}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="zero"/>
+    ${bars}
+    <path d="${line}" class="line"/>${groups.map((g, i) => `<circle cx="${X(i).toFixed(1)}" cy="${YC(g.cum).toFixed(1)}" r="2.6" class="pt"/>`).join('')}
+    <text x="${W - R + 5}" y="${(YC(last.cum) + 3.5).toFixed(1)}" class="ax">${last.cum >= 0 ? '+' : ''}${last.cum}</text>
+  </svg>`;
+}
+
 function statsCard(a: Analyst) {
   const mine = S.signals.filter((s) => same(s.analyst, a.address)).slice().sort((x, y) => x.publishedAt - y.publishedAt);
-  const settledSigs = mine.filter((s) => s.status === 2 && (s.result === 1 || s.result === 2));
-  let score = 0; const pts: [number, number][] = [[mine[0]?.publishedAt ?? Math.floor(Date.now() / 1000), 0]];
-  for (const s of settledSigs) { score += s.result === 1 ? 1 : -1; pts.push([s.expiresAt, score]); }
+  const settledSigs = mine.filter((s) => s.status === 2 && (s.result === 1 || s.result === 2)).slice().sort((x, y) => x.expiresAt - y.expiresAt);
+  const groups = dayGroups(settledSigs);
+  const score = groups.length ? groups[groups.length - 1].cum : 0;
   const open = mine.filter((s) => s.status === 0 && s.expiresAt * 1000 > Date.now());
   const next = open.length ? Math.min(...open.map((s) => s.expiresAt)) : undefined;
   const avgH = mine.length ? Math.round(mine.reduce((n, s) => n + (s.expiresAt - s.publishedAt), 0) / mine.length / 3600) : 0;
   const last = mine.slice().reverse().find((s) => s.status === 2);
-  const W = 520, H = 120, L = 8, R = 34, T = 10, B = 18;
-  const xs = pts.map((p) => p[0]); const ys = pts.map((p) => p[1]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 1); const lo = Math.min(0, ...ys), hi = Math.max(1, ...ys);
-  const X = (x: number) => L + ((x - x0) / (x1 - x0)) * (W - L - R); const Y = (y: number) => T + (1 - (y - lo) / (hi - lo)) * (H - T - B);
-  const d = pts.map((p, k) => `${k ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ');
-  const steps = pts.map((p, k) => k ? `L${X(p[0]).toFixed(1)},${Y(pts[k - 1][1]).toFixed(1)} L${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}` : `M${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ');
-  const svg = pts.length > 1
-    ? `<svg viewBox="0 0 ${W} ${H}" class="score"><line x1="${L}" x2="${W - R}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="zero"/><path d="${steps} L${X(x1).toFixed(1)},${Y(score).toFixed(1)}" class="line"/>${pts.slice(1).map((p) => `<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="3" class="${p[1] >= (pts[pts.indexOf(p) - 1]?.[1] ?? 0) ? 'w' : 'l'}"/>`).join('')}<text x="${W - R + 4}" y="${(Y(score) + 3.5).toFixed(1)}" class="ax">${score >= 0 ? '+' : ''}${score}</text><text x="${L}" y="${H - 5}" class="ax">${when(x0)}</text><text x="${W - R}" y="${H - 5}" text-anchor="end" class="ax">${when(x1)}</text></svg>`
-    : `<div class="empty small">${t('No settled signals yet.')}</div>`;
-  void d;
+  const svg = groups.length ? scoreSVG(groups, a.address) : `<div class="empty small">${t('No settled signals yet.')}</div>`;
+  const tipG = S.dayTip ? groups.find((g) => g.key === S.dayTip) : undefined;
+  const tip = tipG ? `<div class="day-tip"><button class="xbtn sm" data-tip-close aria-label="Close">✕</button><b>${tipG.label}</b><span>${tipG.wins.length + tipG.losses.length} ${t('trades')} · <i class="up">${tipG.wins.length} ${t('wins')}</i> · <i class="down">${tipG.losses.length} ${t('losses')}</i> · ${t('net')} ${tipG.net >= 0 ? '+' : ''}${tipG.net}</span><small>${t('Score after this day')}: ${tipG.cum >= 0 ? '+' : ''}${tipG.cum}</small></div>` : '';
   return `<article class="an stats-card">
-    <div class="an-top"><div class="an-id"><b>${t('Score over time')}</b><div class="muted">${t('+1 per win, −1 per loss, from verified outcomes only')}</div></div>
+    <div class="an-top"><div class="an-id"><b>${t('Score over time')}</b><div class="muted">${groups.length ? t('Each bar is a day: wins up, losses down. Click a bar to open its trades.') : t('+1 per win, −1 per loss, from verified outcomes only')}</div></div>
       <div class="an-hit ${score > 0 ? 'up' : score < 0 ? 'down' : 'muted'}">${score >= 0 ? '+' : ''}${score}<small>${t('net score')}</small></div></div>
-    ${svg}
+    ${svg}${tip}
     <div class="an-stats"><span><b>${open.length}</b>${t('open now')}</span><span><b>${next ? left(next) : '—'}</b>${t('next expiry')}</span><span><b>${avgH} h</b>${t('avg window')}</span><span><b class="${last?.result === 1 ? 'up' : last?.result === 2 ? 'down' : ''}">${last ? t(RESULT[last.result]) : '—'}</b>${t('last result')}</span></div>
   </article>`;
+}
+
+// Day modal: the day's bar split into its trades, each linked to its own chart (tree layout).
+function tradeMini(s: Signal) {
+  const pair = PAIR_NAMES[s.pair] ?? ''; const c = S.clear[s.id.toString()]; const pk = pokes[s.id.toString()] ?? [];
+  const candles = candlesFor(pair, s.publishedAt, s.expiresAt, pk);
+  const lv = c ? { entry: Number(c.entry) / 1e8, stop: Number(c.stop) / 1e8, target: Number(c.target) / 1e8 } : undefined;
+  const chart = candles.length >= 2 ? chartSVG('day-' + s.id.toString(), candles, lv, s.isLong, s.publishedAt, s.expiresAt, Number(s.lastPrice) / 1e8, '') : `<div class="empty small">${t('No price history for this window.')}</div>`;
+  return `<div class="tm ${s.result === 1 ? 'w' : 'l'}"><div class="tm-top"><div class="pair">${coinLogo(pair)}<b>${esc(pair)}</b><span class="${s.isLong ? 'up' : 'down'}">${s.isLong ? t('LONG') : t('SHORT')}</span><span class="muted mono">#${s.id}</span></div><span class="tag ${s.result === 1 ? 'win' : 'loss'}">${t(RESULT[s.result])}</span></div>
+    <div class="tm-when muted">${when(s.publishedAt)} → ${when(s.expiresAt)}${lv ? '' : ` · ${t('levels encrypted')}`}</div>
+    <div class="chart">${chart}</div></div>`;
+}
+function dayModalView() {
+  const [an, key] = (S.dayModal ?? '').split('|');
+  const sigs = S.signals.filter((s) => same(s.analyst, an as Address) && s.status === 2 && (s.result === 1 || s.result === 2)).sort((x, y) => x.expiresAt - y.expiresAt);
+  const g = dayGroups(sigs).find((x) => x.key === key); if (!g) return '';
+  const trades = [...g.wins, ...g.losses].sort((x, y) => x.expiresAt - y.expiresAt);
+  const rows = trades.slice().reverse(); // latest on top, like a stacked bar
+  const tree = rows.map((s, r) => { const side = (trades.length - 1 - r) % 2 === 0 ? 'sl' : 'sr'; return `<div class="tcell ${side}" style="grid-row:${r + 1}">${tradeMini(s)}</div><div class="segc ${s.result === 1 ? 'w' : 'l'} ${side}" style="grid-row:${r + 1}"><i></i></div>`; }).join('');
+  const n = trades.length;
+  return `<div class="wl-bg" data-dm-bg><div class="wl day-modal">
+    <div class="wl-bar"><button class="xbtn" data-dm-close aria-label="Close">✕</button></div>
+    <h2>${g.label} · ${n} ${n === 1 ? t('trade') : t('trades')}</h2>
+    <p class="muted">${g.wins.length} ${t('wins')} · ${g.losses.length} ${t('losses')} · ${t('net')} ${g.net >= 0 ? '+' : ''}${g.net} · ${t('score after this day')} ${g.cum >= 0 ? '+' : ''}${g.cum}</p>
+    <div class="tree">${tree}</div>
+    <div class="tree-list">${trades.map(tradeMini).join('')}</div>
+  </div></div>`;
+}
+function bindScore() {
+  document.querySelectorAll<HTMLElement>('.sbar').forEach((g) => { g.onclick = () => { const key = g.dataset.day!; if (matchMedia('(max-width: 720px)').matches) { S.dayTip = S.dayTip === key ? undefined : key; } else { S.dayModal = `${g.dataset.an}|${key}`; } render(); }; g.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); g.click(); } }; });
+  const tc = document.querySelector<HTMLElement>('[data-tip-close]'); if (tc) tc.onclick = () => { S.dayTip = undefined; render(); };
+  const dc = document.querySelector<HTMLElement>('[data-dm-close]'); if (dc) dc.onclick = () => { S.dayModal = undefined; render(); };
+  const bg = document.querySelector<HTMLElement>('[data-dm-bg]'); if (bg) bg.onclick = (ev) => { if (ev.target === bg) { S.dayModal = undefined; render(); } };
 }
 
 // ---- views
@@ -756,6 +888,8 @@ function bind() {
   document.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => (b.onclick = () => { setLang(b.dataset.lang as 'en' | 'es'); render(); }));
   bindCharts();
   if (S.loaded && !S.entered) { S.entered = true; enterOnce(); }
+  mountCipher();
+  bindScore();
   const help = document.querySelector<HTMLElement>('[data-help]');
   if (help) help.onclick = () => { S.welcome = true; render(); };
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => { S.openAnalyst = same(S.openAnalyst, b.dataset.open) ? undefined : (b.dataset.open as Address); render(); }));
