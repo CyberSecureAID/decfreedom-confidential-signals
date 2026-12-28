@@ -1,0 +1,8 @@
+{
+  "filter_paths": "node_modules|contracts/mocks",
+  "exclude_informational": true,
+  "exclude_optimization": true,
+  "hardhat_ignore_compile": true,
+  "detectors_to_exclude": "unused-return,reentrancy-no-eth,reentrancy-benign,reentrancy-events,timestamp",
+  "fail_on": "low"
+}

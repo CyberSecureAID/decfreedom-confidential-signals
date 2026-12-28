@@ -25,6 +25,17 @@ fixed in code (with the test that proves it) or accepted with a stated reason.
 | `seal` | anyone after expiry / analyst | outcome, status | feed (view) |
 | `finalize` | anyone | result, counters | `FHE.checkSignatures` (KMS verifier) |
 
+## Static analysis (Slither 0.11.6)
+
+Run on every push by `.github/workflows/slither.yml` (`slither . --config-file slither.config.json`, fails on any
+untriaged Low+ result). Baseline on v3: **0 High, 0 Medium untriaged**. Triage of the excluded detectors:
+
+| Detector | Hits | Why it is not a finding here |
+|---|---|---|
+| `reentrancy-no-eth`, `reentrancy-benign`, `reentrancy-events` | 10 | Every flagged "external call" is `FHE.*` (the Zama coprocessor host contracts, `FHEVMExecutor`/`ACL`), which are trusted system contracts of the protocol and cannot call back. The one real external call, `confidentialTransferFrom` in `subscribe`, is guarded by `nonReentrant` and writes the subscription only after the transfer result is known. |
+| `unused-return` | 30 | `FHE.allow*` / `makePubliclyDecryptable` return the handle for chaining; the value is intentionally unused. `latestRoundData` returns five values and the contract uses `answer` and `updatedAt`. |
+| `timestamp` | 6 | Subscription expiry and signal expiry are defined in wall-clock time by design; a validator's few-second drift cannot move an outcome, since the price range of a poke is what settles a signal. |
+
 ## Findings
 
 ### F-10 · Filled signal expiring between its levels was reported *Not filled* — **fixed (v3)**
@@ -92,7 +103,7 @@ is bounded by gas and can be paused by the owner in an emergency.
 - [x] OpenZeppelin `Ownable2Step` + `ReentrancyGuard`
 - [x] Per-signal oracle snapshot
 - [x] KMS proof verified on-chain
-- [x] 17 tests incl. adversarial cases; CI on every push
+- [x] 20 tests incl. adversarial cases; Slither in CI; CI on every push
 - [ ] `maxStaleness` per feed (F-7)
 - [ ] Third-party audit before handling real value
 - [ ] Mainnet addresses: Zama host contracts resolve by `block.chainid` (`ZamaMultiChainConfig`); feeds via `setFeed`

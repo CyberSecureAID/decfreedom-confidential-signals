@@ -2,9 +2,12 @@
 
 **BNB Chain Privacy Hackathon · Zama track (Confidential Onchain Finance) · BSC testnet**
 
+[![CI](https://github.com/CyberSecureAID/decfreedom-confidential-signals/actions/workflows/main.yml/badge.svg)](https://github.com/CyberSecureAID/decfreedom-confidential-signals/actions/workflows/main.yml) [![Slither](https://github.com/CyberSecureAID/decfreedom-confidential-signals/actions/workflows/slither.yml/badge.svg)](https://github.com/CyberSecureAID/decfreedom-confidential-signals/actions/workflows/slither.yml) [![Keeper](https://github.com/CyberSecureAID/decfreedom-confidential-signals/actions/workflows/keeper-loop.yml/badge.svg)](https://github.com/CyberSecureAID/decfreedom-confidential-signals/actions/workflows/keeper-loop.yml) ![Tests](https://img.shields.io/badge/tests-20%20passing-2ebd85) ![Solidity](https://img.shields.io/badge/solidity-0.8.27-363636) ![FHEVM](https://img.shields.io/badge/Zama%20FHEVM-0.14-E8B84B) ![License](https://img.shields.io/badge/license-MIT-blue)
+
+
 > **Live demo:** https://cybersecureaid.github.io/decfreedom-confidential-signals/ · **Docs:** [CONFIDENTIALITY.md](CONFIDENTIALITY.md) · [SECURITY.md](SECURITY.md)
 >
-> Status: deployed on BSC testnet and exercised end to end with the real Zama relayer and KMS (encrypt → publish → user-decrypt → poke → seal → KMS public decryption → on-chain proof verification). 17/17 tests, CI on every push, permissionless keeper running every 10 minutes. Demo video and X thread pending. Built by [DecFreedom](https://decfreedom.com) with AI assistance (Claude); product direction, review and operation by the DecFreedom team.
+> Status: deployed on BSC testnet and exercised end to end with the real Zama relayer and KMS (encrypt → publish → user-decrypt → poke → seal → KMS public decryption → on-chain proof verification). 20/20 tests, Slither clean, CI on every push, permissionless keeper running every 10 minutes. Demo video and X thread pending. Built by [DecFreedom](https://decfreedom.com) with AI assistance (Claude); product direction, review and operation by the DecFreedom team.
 
 ## Judge's path (3 minutes)
 

@@ -1,0 +1,21 @@
+name: Slither
+on:
+  push:
+    branches: [main]
+    paths: ['contracts/**', 'slither.config.json', '.github/workflows/slither.yml']
+  pull_request:
+  workflow_dispatch:
+jobs:
+  slither:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: npm ci --force
+      - run: npx hardhat build
+      - run: pip install slither-analyzer==0.11.6
+      - name: Slither (triaged detectors documented in SECURITY.md)
+        run: slither . --config-file slither.config.json

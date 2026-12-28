@@ -36,7 +36,7 @@ That is the whole design, documented in CONFIDENTIALITY.md.
 
 **6/**
 Shipped, not slides:
-• 17 tests, CI on every push
+• 20 tests, Slither clean, CI on every push
 • Source verified (Sourcify) on BSC testnet
 • Permissionless keeper settling signals every 10 min
 • Self-audit with two real findings fixed before launch (SECURITY.md)
