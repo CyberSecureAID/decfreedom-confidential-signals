@@ -461,7 +461,7 @@ footer.ft { margin-top: 46px; border-top: 1px solid var(--line); padding-top: 26
 .hero { grid-template-columns: 1.25fr 1fr; align-items: center; }
 .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0 4px; }
 .facts .fact { min-height: 0; }
-.cipher { position: relative; border-radius: 16px; padding: 16px 16px 14px; cursor: pointer; outline: none; display: grid; gap: 10px;
+.cipher { position: relative; border-radius: 16px; padding: 16px 16px 14px; cursor: pointer; outline: none; display: grid; gap: 10px; overflow: hidden;
   background: radial-gradient(90% 60% at 0% 0%, rgba(232,184,75,0.10), transparent 60%), linear-gradient(180deg, rgba(17,22,29,0.98), rgba(9,12,17,0.98)) padding-box, linear-gradient(155deg, rgba(232,184,75,0.7) 0%, rgba(232,184,75,0.16) 26%, rgba(0,0,0,0.55) 58%, rgba(232,184,75,0.4) 100%) border-box;
   border: 1.5px solid transparent; box-shadow: 0 24px 50px rgba(0,0,0,0.45); transition: transform 0.25s, box-shadow 0.25s; }
 .cipher:hover, .cipher:focus-visible { transform: translateY(-3px) scale(1.01); box-shadow: 0 30px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(232,184,75,0.25); }
@@ -513,3 +513,18 @@ footer.ft { margin-top: 46px; border-top: 1px solid var(--line); padding-top: 26
 .tm-when { font-size: 11.5px; }
 .tree-list { display: none; }
 @media (max-width: 760px) { .tree { display: none; } .tree-list { display: grid; gap: 12px; margin-top: 12px; } .day-modal { max-height: 94vh; } }
+
+/* cipher card texture (DecFreedom artwork, kept quiet) */
+.cipher .cf-tex { position: absolute; inset: 0; border-radius: inherit; background-size: cover; background-position: center; opacity: 0.5; pointer-events: none; z-index: 0; }
+.cipher::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(9,12,17,0.15), rgba(9,12,17,0.55)); pointer-events: none; z-index: 0; }
+.cipher > *:not(.cf-tex) { position: relative; z-index: 1; }
+.cf-row { background: rgba(9,12,17,0.55); }
+/* score empty state */
+.score-ghost { position: relative; }
+.score-ghost .g { opacity: 0.16; animation: ghost 2.4s ease-in-out infinite; animation-delay: calc(var(--k) * 0.12s); }
+.score-ghost .g.w { fill: #2ebd85; } .score-ghost .g.l { fill: #f6465d; }
+@keyframes ghost { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.26; } }
+.score-ghost-msg { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 4px; padding: 0 20px; }
+.score-ghost-msg b { font-family: var(--disp); font-size: 15px; }
+.score-ghost-msg span { font-size: 12px; color: var(--ink3); max-width: 40ch; }
+@media (prefers-reduced-motion: reduce) { .score-ghost .g { animation: none; } }

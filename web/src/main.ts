@@ -466,6 +466,7 @@ function cipherCard() {
   const an = sig ? S.analysts.find((a) => same(a.address, sig.analyst)) : undefined;
   const row = (k: string, h: string) => `<div class="cf-row"><span class="cf-k">${t(k)}</span><code class="cf-v" data-h="${h}">${'·'.repeat(14)}</code></div>`;
   return `<div class="cipher" data-cipher tabindex="0" aria-label="${t('Encrypted levels of the latest signal')}">
+    <i class="cf-tex" style="background-image:url(${BASE}card-texture.webp)"></i>
     <div class="cf-top"><div class="pair">${sig ? coinLogo(pair) : ''}<b>${esc(pair)}</b>${sig ? `<span class="${sig.isLong ? 'up' : 'down'}">${sig.isLong ? t('LONG') : t('SHORT')}</span><span class="muted mono">#${sig.id}</span>` : ''}</div><span class="tag lock">FHE · euint64</span></div>
     <div class="cf-who muted">${an ? `${esc(an.name)} · ` : ''}${sig ? ago(sig.publishedAt) : ''}</div>
     <div class="cf-rows">${row('Entry', handles[0])}${row('Stop', handles[1])}${row('Target', handles[2])}</div>
@@ -703,7 +704,10 @@ function statsCard(a: Analyst) {
   const next = open.length ? Math.min(...open.map((s) => s.expiresAt)) : undefined;
   const avgH = mine.length ? Math.round(mine.reduce((n, s) => n + (s.expiresAt - s.publishedAt), 0) / mine.length / 3600) : 0;
   const last = mine.slice().reverse().find((s) => s.status === 2);
-  const svg = groups.length ? scoreSVG(groups, a.address) : `<div class="empty small">${t('No settled signals yet.')}</div>`;
+  const nextSettle = open.length ? Math.min(...open.map((s) => s.expiresAt)) : undefined;
+  const ghost = `<div class="score-ghost"><svg viewBox="0 0 520 156" class="score" aria-hidden="true"><line x1="8" x2="484" y1="92" y2="92" class="zero"/>${Array.from({ length: 12 }, (_, i) => { const up = i % 3 !== 1; const h = 14 + ((i * 37) % 40); return `<rect x="${22 + i * 38}" y="${up ? 92 - h : 93}" width="22" height="${h}" rx="2.5" class="g ${up ? 'w' : 'l'}" style="--k:${i}"/>`; }).join('')}</svg>
+    <div class="score-ghost-msg"><b>${nextSettle ? t('First verified outcome') + ': ' + left(nextSettle) : t('No settled signals yet.')}</b><span>${open.length ? `${open.length} ${t('open signals')} · ${t('each will be sealed at expiry and finalized with the Zama KMS proof')}` : t('Outcomes appear here once a signal is settled on-chain.')}</span></div></div>`;
+  const svg = groups.length ? scoreSVG(groups, a.address) : ghost;
   const tipG = S.dayTip ? groups.find((g) => g.key === S.dayTip) : undefined;
   const tip = tipG ? `<div class="day-tip"><button class="xbtn sm" data-tip-close aria-label="Close">✕</button><b>${tipG.label}</b><span>${tipG.wins.length + tipG.losses.length} ${t('trades')} · <i class="up">${tipG.wins.length} ${t('wins')}</i> · <i class="down">${tipG.losses.length} ${t('losses')}</i> · ${t('net')} ${tipG.net >= 0 ? '+' : ''}${tipG.net}</span><small>${t('Score after this day')}: ${tipG.cum >= 0 ? '+' : ''}${tipG.cum}</small></div>` : '';
   return `<article class="an stats-card">
