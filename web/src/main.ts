@@ -88,6 +88,7 @@ const S = {
   openAnalyst: undefined as Address | undefined,
   loaded: false,
   welcome: localStorage.getItem('cs-welcome') !== '1',
+  walletHelp: false,
 };
 
 const publicClient: PublicClient = createPublicClient({ chain: bscTestnet, transport: http(RPC) });
@@ -100,7 +101,8 @@ const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const price = (p: bigint) => (Number(p) / 1e8).toLocaleString('en-US', { maximumFractionDigits: 4 });
 const when = (ts: number) => new Date(ts * 1000).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 const ago = (ts: number) => { const d = Math.max(0, Math.floor(Date.now() / 1000 - ts)); return d < 3600 ? `${Math.floor(d / 60)} ${t('min ago')}` : d < 86400 ? `${Math.floor(d / 3600)} ${t('h ago')}` : `${Math.floor(d / 86400)} ${t('d ago')}`; };
-const left = (ts: number) => { const d = ts - Math.floor(Date.now() / 1000); if (d <= 0) return t('expired'); return d < 3600 ? `${Math.floor(d / 60)} ${t('min left')}` : d < 86400 ? `${Math.floor(d / 3600)} ${t('h left')}` : `${Math.floor(d / 86400)} ${t('d left')}`; };
+const compact = () => matchMedia('(max-width: 480px)').matches;
+const left = (ts: number) => { const d = ts - Math.floor(Date.now() / 1000); if (d <= 0) return t('expired'); if (compact()) return d < 3600 ? `${Math.floor(d / 60)}m` : d < 86400 ? `${Math.floor(d / 3600)}h` : `${Math.floor(d / 86400)}d`; return d < 3600 ? `${Math.floor(d / 60)} ${t('min left')}` : d < 86400 ? `${Math.floor(d / 3600)} ${t('h left')}` : `${Math.floor(d / 86400)} ${t('d left')}`; };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const same = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 const onChain = () => S.chainId === bscTestnet.id;
@@ -148,7 +150,7 @@ async function detectWallet() {
 
 async function connect() {
   const e = eth();
-  if (!e) { toast('No wallet detected. Install MetaMask, or open this page from the MetaMask app browser.', 'err'); return; }
+  if (!e) { S.walletHelp = true; render(); return; }
   wallet = createWalletClient({ chain: bscTestnet, transport: custom(e) });
   const [acc] = await wallet.requestAddresses();
   S.account = acc;
@@ -373,6 +375,7 @@ function render() {
       <div class="log">${S.log.map((l) => `<div class="${l.k ?? ''}"><span class="t">${l.t}</span>${esc(l.m)}</div>`).join('') || `<div class="muted">${t('Nothing yet')}</div>`}</div></details>
     ${footer()}
     ${S.welcome ? welcome() : ''}
+    ${S.walletHelp ? walletHelp() : ''}
     ${PREVIEW ? '<div class="preview-badge">Illustrative data · preview mode</div>' : ''}
     ${S.toast ? `<div class="toast ${S.toast.k}">${esc(S.toast.m)}</div>` : ''}
     ${S.busy ? `<div class="busy"><span class="spin"></span>${esc(S.busy)}…</div>` : ''}`;
@@ -380,7 +383,7 @@ function render() {
 }
 
 function walletPill() {
-  if (!S.account) return `<button class="btn solid" data-act="connect">${S.hasWallet ? t('Connect wallet') : t('Install MetaMask')}</button>`;
+  if (!S.account) return `<button class="btn solid" data-act="connect">${t('Connect wallet')}</button>`;
   const net = onChain()
     ? `<span class="pill"><span class="dot"></span>BSC Testnet${S.balance !== undefined ? ` · ${(Number(S.balance) / 1e18).toFixed(3)} tBNB` : ''}</span>`
     : `<button class="pill warn" data-act="switch" title="Click to switch"><span class="dot"></span>${t('Wrong network · switch')}</button>`;
@@ -414,7 +417,7 @@ function footer() {
 
 function topBar() {
   return `<header class="top">
-    <a class="brand" href="#track" data-tab="track"><img class="logo" src="${BASE}logo-v2.png" alt="DecFreedom" width="40" height="34"><div>Confidential Signals<small>by DecFreedom · BNB Smart Chain testnet · Zama FHE</small></div></a>
+    <a class="brand" href="#track" data-tab="track"><img class="logo" src="${BASE}logo-v2.png" alt="DecFreedom" width="40" height="34"><div>Confidential Signals<small><span class="lg">by DecFreedom · BNB Smart Chain testnet · Zama FHE</span><span class="sh">by DecFreedom · BSC testnet</span></small></div></a>
     <span class="sp"></span>
     ${walletPill()}
     <button class="btn ghost sm" data-act="refresh" title="Refresh" ${S.busy ? 'disabled' : ''}>↻</button>
@@ -470,6 +473,23 @@ function welcome() {
   </div></div>`;
 }
 
+function walletHelp() {
+  const url = location.origin + location.pathname;
+  const bare = url.replace(/^https?:\/\//, '');
+  return `<div class="wl-bg" data-wh-bg><div class="wl wl-help">
+    <div class="wl-bar"><span></span><button class="xbtn" data-wh-close aria-label="Close">✕</button></div>
+    <h2>${t('Open this page inside your wallet')}</h2>
+    <p>${t('A phone browser cannot talk to a wallet app directly. Open Confidential Signals from the browser built into MetaMask or Trust Wallet and tap Connect wallet there. Each button below opens this page in that app.')}</p>
+    <div class="wl-roles wh-links">
+      <a class="wl-role" href="https://metamask.app.link/dapp/${bare}" rel="noopener"><b>${t('Open in MetaMask')}</b><span>${t('Opens this page in the MetaMask browser')}</span></a>
+      <a class="wl-role" href="https://link.trustwallet.com/open_url?coin_id=20000714&url=${encodeURIComponent(url)}" rel="noopener"><b>${t('Open in Trust Wallet')}</b><span>${t('Opens this page in the Trust Wallet browser')}</span></a>
+      <button class="wl-role" data-copy-link><b>${t('Copy link')}</b><span>${t('Paste it in the Browser tab of any wallet app')}</span></button>
+    </div>
+    <ol class="wh-steps"><li>${t('Open MetaMask or Trust Wallet on your phone.')}</li><li>${t('Tap the Browser tab (bottom bar in MetaMask, Discover in Trust Wallet).')}</li><li>${t('Paste the link and open it.')}</li><li>${t('Tap Connect wallet and switch to BNB Smart Chain testnet when asked.')}</li></ol>
+    <p class="wl-foot">${t('On a computer, install the MetaMask extension from')} <a href="https://metamask.io/download/" target="_blank" rel="noopener">metamask.io</a>.</p>
+  </div></div>`;
+}
+
 // ---- signal card
 function levelsBlock(s: Signal) {
   const c = S.clear[s.id.toString()];
@@ -519,7 +539,7 @@ function signalCard(s: Signal, actions: string) {
       <div class="pair">${coinLogo(PAIR_NAMES[s.pair] ?? '')}<b>${esc(PAIR_NAMES[s.pair] ?? short(s.pair))}</b><span class="${s.isLong ? 'up' : 'down'}">${s.isLong ? t('LONG') : t('SHORT')}</span><span class="muted mono">#${s.id}</span></div>
       ${badge(s)}
     </header>
-    <div class="who">${an ? photo(an, 22) : ''}<span>${an ? esc(an.name) : short(s.analyst)}${mine ? ` <span class="tag you">${t('you')}</span>` : ''} · <span class="muted">${ago(s.publishedAt)}</span> </span><span class="src" title="${t('Settlement source')}: ${t(sourceOf(PAIR_NAMES[s.pair] ?? ''))}"><span class="muted">${t('Settlement price')}</span> <span class="mono">${fmtP(Number(s.lastPrice) / 1e8)}</span></span></div>
+    <div class="who">${an ? photo(an, 22) : ''}<span>${an ? esc(an.name) : short(s.analyst)}${mine ? ` <span class="tag you">${t('you')}</span>` : ''} · <span class="muted">${ago(s.publishedAt)}</span> </span><span class="src" title="${t('Settlement source')}: ${t(sourceOf(PAIR_NAMES[s.pair] ?? ''))}"><span class="muted">${compact() ? t('Price') : t('Settlement price')}</span> <span class="mono">${fmtP(Number(s.lastPrice) / 1e8)}</span></span></div>
     ${chartBlock(s)}
     ${levelsBlock(s)}
     ${timeline(s)}
@@ -713,6 +733,12 @@ function bind() {
   }));
   const wclose = document.querySelector<HTMLElement>('[data-welcome-close]');
   if (wclose) wclose.onclick = () => { S.welcome = false; localStorage.setItem('cs-welcome', '1'); render(); };
+  const whc = document.querySelector<HTMLElement>('[data-wh-close]');
+  if (whc) whc.onclick = () => { S.walletHelp = false; render(); };
+  const whbg = document.querySelector<HTMLElement>('[data-wh-bg]');
+  if (whbg) whbg.onclick = (ev) => { if (ev.target === whbg) { S.walletHelp = false; render(); } };
+  const cpl = document.querySelector<HTMLElement>('[data-copy-link]');
+  if (cpl) cpl.onclick = async () => { try { await navigator.clipboard.writeText(location.origin + location.pathname); toast(t('Link copied'), 'ok'); } catch { toast(location.origin + location.pathname, 'ok'); } };
   const tut = document.querySelector<HTMLElement>('[data-tutorial]');
   if (tut) tut.onclick = () => { S.welcome = false; localStorage.setItem('cs-welcome', '1'); render(); startTour((tab) => { if (S.tab !== tab) { S.tab = tab; location.hash = tab; render(); } }, () => render()); };
   document.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => (b.onclick = () => { setLang(b.dataset.lang as 'en' | 'es'); render(); }));

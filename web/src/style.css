@@ -402,3 +402,40 @@ footer.ft { margin-top: 46px; border-top: 1px solid var(--line); padding-top: 26
 .vt.wide { background: var(--surf); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .card h4.h { margin: 16px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--ink3); }
 @media (max-width: 820px) { .vt td:nth-child(3), .vt th:nth-child(3) { display: none; } }
+
+/* ===== mobile pass (Dec 27) ===== */
+.sig, .sigs > * { min-width: 0; max-width: 100%; }
+.sig header { flex-wrap: wrap; row-gap: 6px; }
+.sig .pair { align-items: center; }
+.sig .who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.sig .who .src { margin-left: auto; }
+.sig .chart svg { width: 100%; height: auto; display: block; }
+.hero .facts { grid-auto-rows: 1fr; }
+.brand small .sh { display: none; }
+.top .btn.solid { margin-left: auto; }
+.wl-help h2 { font-size: 20px; padding-right: 48px; }
+.wh-links .wl-role { text-decoration: none; }
+.wh-steps { margin: 14px 0 0; padding-left: 20px; color: var(--ink2); font-size: 13px; line-height: 1.6; }
+.wl-foot a { color: var(--gold); }
+@media (max-width: 820px) {
+  .top { flex-wrap: nowrap; align-items: center; }
+  .brand { width: auto; flex: 1 1 auto; min-width: 0; }
+  .brand > div { min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand .logo { width: 34px; }
+  .brand small .lg { display: none; }
+  .brand small .sh { display: inline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .top .pill:not(.acct):not(.warn) { display: none; }
+  .top .pill.acct { margin-left: auto; }
+  .top .btn.solid { flex-shrink: 0; }
+  .ft-brand { grid-template-columns: 1fr; }
+  .ft-brand img { display: none; }
+  .bd-ring, .bd-chain { filter: none; opacity: 0.2; }
+  .bd-ring { animation-duration: 120s; will-change: auto; }
+  .bd-chain-in { will-change: auto; animation-duration: 80s; }
+}
+@media (max-width: 480px) {
+  .sig .who .src .muted { font-size: 11px; }
+  .tag { font-size: 10.5px; padding: 0 7px; }
+  .sig .pair { gap: 6px; }
+  .sig .pair b { font-size: 15px; }
+}
