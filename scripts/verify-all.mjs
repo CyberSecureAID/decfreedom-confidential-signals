@@ -15,6 +15,6 @@ for (const [addr, args] of jobs) {
   const r = spawnSync('npx', ['hardhat', 'verify', '--network', 'bscTestnet', addr, ...args], { encoding: 'utf8', env: process.env });
   process.stdout.write(r.stdout ?? ''); process.stderr.write(r.stderr ?? '');
   const out = (r.stdout ?? '') + (r.stderr ?? '');
-  if (r.status !== 0 && !/already been verified/i.test(out)) failed++;
+  if (r.status !== 0 && !/already been verified|verified successfully/i.test(out)) failed++;
 }
 process.exit(failed ? 1 : 0);
