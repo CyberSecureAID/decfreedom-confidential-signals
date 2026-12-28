@@ -28,8 +28,17 @@ body::before {
     repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 56px),
     repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 56px);
 }
-/* ambient backdrop (see backdrop.ts): tiny canvas upscaled, soft by construction */
-.backdrop { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; filter: blur(2px) saturate(1.1); opacity: 0.9; }
+/* ambient backdrop (backdrop.ts): DecFreedom chains far behind the interface */
+.backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.bd-ring { position: absolute; top: -42vh; right: -40vh; width: 118vh; height: 118vh; background-size: contain; background-repeat: no-repeat;
+  opacity: 0.11; filter: blur(2.5px); animation: bd-spin 240s linear infinite; will-change: transform; }
+.bd-chain { position: absolute; left: calc(14vw - 120px); top: calc(88vh - 115vh); width: 240px; height: 230vh; transform: rotate(-52deg); transform-origin: 50% 50%; opacity: 0.1; filter: blur(2px); }
+.bd-chain-in { position: absolute; left: 0; top: -1985px; width: 240px; height: calc(230vh + 3970px); background-size: 240px 1985px; background-repeat: repeat-y;
+  animation: bd-slide 110s linear infinite; will-change: transform; }
+@keyframes bd-spin { to { transform: rotate(360deg); } }
+@keyframes bd-slide { to { transform: translateY(1985px); } }
+@media (prefers-reduced-motion: reduce) { .bd-ring, .bd-chain-in { animation: none; } }
+@media (max-width: 720px) { .bd-ring { width: 90vh; height: 90vh; top: -30vh; right: -40vh; } .bd-chain { width: 170px; left: calc(18vw - 85px); top: calc(86vh - 115vh); } .bd-chain-in { width: 170px; background-size: 170px 1406px; top: -1406px; height: calc(230vh + 2812px); animation-name: bd-slide-m; } @keyframes bd-slide-m { to { transform: translateY(1406px); } } }
 button { font: inherit; color: inherit; cursor: pointer; }
 input, select { font: inherit; }
 a { color: inherit; }
