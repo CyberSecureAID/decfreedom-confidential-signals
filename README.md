@@ -44,7 +44,7 @@ The result is a track record anyone can audit, built from signals nobody but the
 
 | Contract | Address |
 |---|---|
-| ConfidentialSignals | [`0x0820b47c59e55596f8d929d89ee548e204ec79ad`](https://testnet.bscscan.com/address/0x0820b47c59e55596f8d929d89ee548e204ec79ad) |
+| ConfidentialSignals | [`0x0820b47c59e55596f8d929d89ee548e204ec79ad`](https://testnet.bscscan.com/address/0x0820b47c59e55596f8d929d89ee548e204ec79ad#code) · [Sourcify](https://repo.sourcify.dev/97/0x0820b47c59e55596f8d929d89ee548e204ec79ad) |
 | ConfidentialUSDTest (ERC-7984, faucet) | [`0xdc2b671847154bfc1a744b0b8f96fbae237c5927`](https://testnet.bscscan.com/address/0xdc2b671847154bfc1a744b0b8f96fbae237c5927) |
 | Chainlink feeds (BNB, BTC, ETH / USD) | `0x2514…7526`, `0x5741…515C`, `0x143d…8BA7` |
 | Keeper-mirrored spot feeds (BNB, BTC, ETH, SOL / USDT) | see `deployments.bscTestnet.json` |
