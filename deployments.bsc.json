@@ -1,0 +1,17 @@
+{
+  "network": "bsc",
+  "chainId": 56,
+  "deployer": "0x4b38ab60f87184bedcdeae098555e13674632b44",
+  "ConfidentialSignals": "0xf27ddc3676421ddc776212a9b2182bd2c511a2d9",
+  "PaymentToken": "0xdc2b671847154bfc1a744b0b8f96fbae237c5927",
+  "DemoFeed": "0x7b8bfd191ef8c08728a24c5ec1d6afeb5601b4a8",
+  "pairs": {
+    "DEMO/USD": "0x7b8bfd191ef8c08728a24c5ec1d6afeb5601b4a8",
+    "BNB/USD": "0x0567F2323251f0Aab15c8dFb1967E4e8A7D42aeE",
+    "BTC/USD": "0x264990fbd0A4796A3E3d8E37C4d5F87a3aCa5Ebf",
+    "ETH/USD": "0x9ef1B8c0E4F7dc8bF5719Ea496883DC6401d5b2e"
+  },
+  "deployedAt": "2026-12-28T06:55:00Z",
+  "status": "readiness proof: same bytecode as testnet v3, publishing paused, ownership offered to 0x3E8186Af31B266bc29080f75A0e602cBD481A294 (acceptOwnership pending). Not operated: mainnet encryption/decryption requires a Zama mainnet relayer key and protocol fees in ZAMA. Payment token is the test token as placeholder.",
+  "totalDeployCostBNB": 0.00048
+}

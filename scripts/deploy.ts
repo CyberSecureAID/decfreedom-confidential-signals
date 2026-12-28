@@ -47,6 +47,12 @@ for (const [pair, addr] of Object.entries(pairs)) {
   console.log(`feed ${pair} -> ${addr}`);
 }
 
+if (process.env.PAUSE_PUBLISHING === '1') {
+  const hash = await signals.write.setPublishingPaused([true]);
+  await publicClient.waitForTransactionReceipt({ hash });
+  console.log('publishing paused');
+}
+
 const owner = process.env.OWNER_ADDRESS as Address | undefined;
 if (owner && owner.toLowerCase() !== deployer.account.address.toLowerCase()) {
   const hash = await signals.write.transferOwnership([owner]);

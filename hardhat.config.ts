@@ -43,6 +43,13 @@ export default defineConfig({
       url: process.env.BSC_TESTNET_RPC_URL ?? 'https://data-seed-prebsc-1-s1.bnbchain.org:8545',
       accounts: process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
     },
+    bsc: {
+      type: 'http',
+      chainType: 'l1',
+      chainId: 56,
+      url: process.env.BSC_RPC_URL ?? 'https://bsc-rpc.publicnode.com',
+      accounts: process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
+    },
     sepolia: {
       type: 'http',
       chainType: 'l1',
@@ -57,6 +64,10 @@ export default defineConfig({
     },
   },
   chainDescriptors: {
+    56: {
+      name: 'BNB Smart Chain',
+      blockExplorers: { etherscan: { name: 'BscScan', url: 'https://bscscan.com', apiUrl: 'https://api.etherscan.io/v2/api' } },
+    },
     97: {
       name: 'BSC Testnet',
       blockExplorers: { etherscan: { name: 'BscScan', url: 'https://testnet.bscscan.com', apiUrl: 'https://api.etherscan.io/v2/api' } },
