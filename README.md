@@ -106,6 +106,7 @@ Zama host contracts on BSC testnet are resolved automatically by `ZamaMultiChain
 | Payment token | Any ERC-7984 token; on mainnet, a Zama confidential wrapper of USDT/USDC. |
 | Gas (measured on BSC testnet) | publish ≈ 963k · poke ≈ 480k · seal ≈ 675k · finalize ≈ 393k · subscribe ≈ 350k |
 | HCU budget | `poke` uses 4 comparisons and ~10 boolean ops on `euint64`/`ebool`; far below the per-transaction HCU limit. |
+| Front-end quality | Lighthouse (built app, preview data): accessibility **100**, SEO **100**, best practices **96**, performance **91** desktop / 75 mobile (4× CPU throttle, 23 live charts). Zama SDK + WASM load only on the first wallet action. Browser E2E (desktop + phone, no horizontal overflow, clean console) runs in CI. |
 | Keeper | Permissionless; any party can run `scripts/keeper.mjs`. Reference deployment: GitHub Actions every 10 min. |
 | Open items before real value | `maxStaleness` per feed (SECURITY.md F-7); third-party audit; multi-sig owner. |
 
