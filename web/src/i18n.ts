@@ -11,6 +11,7 @@ const ES: Record<string, string> = {
   'Connect wallet': 'Conectar wallet',
   'Install MetaMask': 'Instalar MetaMask',
   'Price': 'Precio',
+  'Waiting for entry': 'Esperando la entrada', 'Filled': 'Entrada', 'running': 'en curso', 'Stop hit': 'Stop tocado', 'Target hit': 'Objetivo tocado',
   'This wallet has never claimed cUSDt. Press Faucet · 1,000 cUSDt (top right) first, wait for the confirmation, then Renew.': 'Esta billetera nunca ha reclamado cUSDt. Pulsa primero Faucet · 1,000 cUSDt (arriba a la derecha), espera la confirmación y luego Renovar.', 'Faucet · claimed': 'Faucet · reclamado',
   'Get cUSDt from the faucet first; a payment without balance is recorded as not paid.': 'Consigue cUSDt en el faucet primero; un pago sin saldo queda registrado como no pagado.',
   'Checking the encrypted payment flag (one signature)…': 'Comprobando la bandera de pago cifrada (una firma)…',

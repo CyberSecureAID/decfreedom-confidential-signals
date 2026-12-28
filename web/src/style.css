@@ -664,3 +664,14 @@ footer.ft { margin-top: 46px; border-top: 1px solid var(--line); padding-top: 26
 .acct-menu .btn { width: 100%; justify-content: center; }
 .fh-state.down { max-width: 240px; text-align: center; line-height: 1.4; }
 .fh-left .linkbtn { font-size: 12px; }
+
+/* trade state on charts (client-side estimate from market candles) */
+.mini .z-win.ghost, .mini .z-loss.ghost { opacity: 0.55; stroke: rgba(232,184,75,0.45); stroke-dasharray: 3 3; stroke-width: 1; }
+.mini .mk-fill { fill: #E8B84B; stroke: #0b0e13; stroke-width: 1.2; }
+.mini .mk-stop { fill: #f6465d; stroke: #0b0e13; stroke-width: 1.2; } .mini .mk-target { fill: #2ebd85; stroke: #0b0e13; stroke-width: 1.2; }
+.mini .st-badge rect { fill: rgba(11,14,19,0.85); stroke: rgba(255,255,255,0.12); }
+.mini .st-badge text { font-family: var(--mono); font-size: 9px; fill: var(--ink2); }
+.mini .st-badge.waiting rect { stroke: rgba(232,184,75,0.5); } .mini .st-badge.waiting text { fill: var(--gold); }
+.mini .st-badge.running text { fill: var(--ink); }
+.mini .st-badge.stop rect { stroke: rgba(246,70,93,0.6); } .mini .st-badge.stop text { fill: #f6465d; }
+.mini .st-badge.target rect { stroke: rgba(46,189,133,0.6); } .mini .st-badge.target text { fill: #2ebd85; }

@@ -72,6 +72,26 @@ export type Geo = { W: number; H: number; L: number; R: number; T: number; B: nu
 const geos = new Map<string, Geo>();
 export const geoOf = (id: string) => geos.get(id);
 
+export type TradeState = { phase: 'waiting' | 'running' | 'stop' | 'target'; fillT?: number; hitT?: number };
+/** Client-side estimate of the trade from market candles: when the entry was touched and whether stop or target
+ *  was hit afterwards (stop wins inside the same candle). The on-chain settlement uses the oracle pokes. */
+export function tradeState(candles: Candle[], levels: NonNullable<Levels>, publishedAt: number, step: number): TradeState {
+  let fillT: number | undefined; let prev: Candle | undefined;
+  // a level counts as touched when the candle range spans it, or when price gapped across it between two candles
+  const touched = (c: Candle, v: number) => (c.l <= v && c.h >= v) || (prev !== undefined && (prev.c - v) * (c.o - v) < 0);
+  for (const c of candles) {
+    if (c.t + step <= publishedAt) { prev = c; continue; }
+    if (fillT === undefined) {
+      if (touched(c, levels.entry)) { fillT = c.t; if (touched(c, levels.stop)) return { phase: 'stop', fillT, hitT: c.t }; }
+      prev = c; continue;
+    }
+    if (touched(c, levels.stop)) return { phase: 'stop', fillT, hitT: c.t };
+    if (touched(c, levels.target)) return { phase: 'target', fillT, hitT: c.t };
+    prev = c;
+  }
+  return fillT === undefined ? { phase: 'waiting' } : { phase: 'running', fillT };
+}
+
 export function chartSVG(id: string, candles: Candle[], levels: Levels, isLong: boolean, publishedAt: number, expiresAt: number, lastPrice: number, srcLabel = ''): string {
   const W = 360, H = 202, L = 8, R = 62, T = 10, B = 20;
   if (candles.length < 2) {
@@ -80,7 +100,10 @@ export function chartSVG(id: string, candles: Candle[], levels: Levels, isLong: 
   const now = Math.floor(Date.now() / 1000);
   const step = Math.max(1, candles[1].t - candles[0].t);
   const x0 = Math.min(candles[0].t, publishedAt);
-  const x1 = Math.max(candles[candles.length - 1].t, Math.min(expiresAt, now)) + step;
+  const st = levels ? tradeState(candles, levels, publishedAt, step) : undefined;
+  const lastT = candles[candles.length - 1].t;
+  // a signal still waiting for its entry gets a future margin so the position box can sit ahead of the price
+  const x1 = Math.max(lastT, Math.min(expiresAt, now)) + step + (st?.phase === 'waiting' ? step * Math.max(4, Math.round(candles.length * 0.18)) : 0);
   let lo = Math.min(...candles.map((c) => c.l)), hi = Math.max(...candles.map((c) => c.h));
   if (levels) { lo = Math.min(lo, levels.stop, levels.target, levels.entry); hi = Math.max(hi, levels.stop, levels.target, levels.entry); }
   const pad = (hi - lo) * 0.1 || lo * 0.01; lo -= pad; hi += pad;
@@ -101,10 +124,16 @@ export function chartSVG(id: string, candles: Candle[], levels: Levels, isLong: 
 
   const px = X(publishedAt);
   const level = (v: number, cls: string, label: string) => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="lv-${cls}"/><rect x="${W - R + 2}" y="${(Y(v) - 7).toFixed(1)}" width="${R - 4}" height="14" rx="3" class="lv-bg ${cls}"/><text x="${W - R + 5}" y="${(Y(v) + 3.2).toFixed(1)}" class="lv-t ${cls}">${label} ${fmtP(v)}</text>`;
+  const zx0 = !levels || !st ? px : st.phase === 'waiting' ? X(lastT + step) : X(st.fillT!);
+  const zx1 = !levels || !st ? W - R : st.hitT !== undefined ? X(st.hitT + step) : W - R;
   const zones = levels
-    ? `<rect x="${px.toFixed(1)}" width="${Math.max(0, W - R - px).toFixed(1)}" y="${Y(Math.max(levels.entry, levels.target)).toFixed(1)}" height="${Math.abs(Y(levels.entry) - Y(levels.target)).toFixed(1)}" class="z-win"/>
-       <rect x="${px.toFixed(1)}" width="${Math.max(0, W - R - px).toFixed(1)}" y="${Y(Math.max(levels.entry, levels.stop)).toFixed(1)}" height="${Math.abs(Y(levels.entry) - Y(levels.stop)).toFixed(1)}" class="z-loss"/>`
+    ? `<rect x="${zx0.toFixed(1)}" width="${Math.max(0, zx1 - zx0).toFixed(1)}" y="${Y(Math.max(levels.entry, levels.target)).toFixed(1)}" height="${Math.abs(Y(levels.entry) - Y(levels.target)).toFixed(1)}" class="z-win ${st?.phase === 'waiting' ? 'ghost' : ''}"/>
+       <rect x="${zx0.toFixed(1)}" width="${Math.max(0, zx1 - zx0).toFixed(1)}" y="${Y(Math.max(levels.entry, levels.stop)).toFixed(1)}" height="${Math.abs(Y(levels.entry) - Y(levels.stop)).toFixed(1)}" class="z-loss ${st?.phase === 'waiting' ? 'ghost' : ''}"/>
+       ${st?.fillT !== undefined ? `<circle cx="${X(st.fillT + step / 2).toFixed(1)}" cy="${Y(levels.entry).toFixed(1)}" r="3.2" class="mk-fill"/>` : ''}
+       ${st?.hitT !== undefined ? `<circle cx="${X(st.hitT + step / 2).toFixed(1)}" cy="${Y(st.phase === 'stop' ? levels.stop : levels.target).toFixed(1)}" r="3.6" class="mk-${st.phase}"/>` : ''}`
     : '';
+  const stateLabel = st ? (st.phase === 'waiting' ? t('Waiting for entry') : st.phase === 'running' ? `${t('Filled')} ${fmtT(st.fillT!)} · ${t('running')}` : st.phase === 'stop' ? `${t('Stop hit')} ${fmtT(st.hitT!)}` : `${t('Target hit')} ${fmtT(st.hitT!)}`) : '';
+  const stateBadge = st ? `<g class="st-badge ${st.phase}"><rect x="${L + 2}" y="${T + 1}" rx="4" width="${(stateLabel.length * 5.6 + 12).toFixed(0)}" height="15"/><text x="${L + 8}" y="${T + 12}">${stateLabel}</text></g>` : '';
   const last = candles[candles.length - 1].c;
   return `<svg class="mini" viewBox="0 0 ${W} ${H}" data-chart="${id}" role="img">
     ${yAxis}${tl}
@@ -114,6 +143,7 @@ export function chartSVG(id: string, candles: Candle[], levels: Levels, isLong: 
     <text x="${(px > W - R - 90 ? px - 3 : px + 3).toFixed(1)}" y="${H - B - 4}" text-anchor="${px > W - R - 90 ? 'end' : 'start'}" class="pub-t">${t('Published')} · ${isLong ? t('LONG') : t('SHORT')}</text>
     ${levels ? level(levels.target, 'tg', 'T') + level(levels.entry, 'en', 'E') + level(levels.stop, 'st', 'S') : `<rect x="${W - R + 2}" y="${(Y(last) - 7).toFixed(1)}" width="${R - 4}" height="14" rx="3" class="lv-bg now"/><text x="${W - R + 5}" y="${(Y(last) + 3.2).toFixed(1)}" class="lv-t now">${fmtP(last)}</text>`}
     ${srcLabel ? `<text x="${W - R - 3}" y="${T + 9}" text-anchor="end" class="ch-note">${srcLabel}</text>` : ''}
+    ${stateBadge}
     <g class="hover" style="display:none"><line class="xh" y1="${T}" y2="${H - B}"/><line class="yh" x1="${L}" x2="${W - R}"/><rect class="tip-bg" rx="4"/><text class="tip"></text></g>
   </svg>`;
 }
