@@ -1,0 +1,23 @@
+name: Demo analyst (2 signals a day)
+on:
+  schedule:
+    - cron: '20 7,19 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'publish even if a signal was published in the last 10 h'
+        default: 'false'
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --force
+      - run: npx hardhat build
+      - run: node scripts/analyst.mjs
+        env:
+          ANALYST_PRIVATE_KEY: ${{ secrets.KEEPER_PRIVATE_KEY }}
+          FORCE: ${{ inputs.force == 'true' && '1' || '' }}

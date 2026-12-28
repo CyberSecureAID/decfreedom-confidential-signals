@@ -103,6 +103,15 @@ SOLC_LOCAL=1 npx hardhat run scripts/deploy.ts --network bscTestnet
 
 Zama host contracts on BSC testnet are resolved automatically by `ZamaMultiChainConfig` (chain id 97).
 
+## The demo analysts (no performance claim)
+
+Both analysts on the testnet board are operated by the team; they exist to exercise the protocol, not to sell a strategy.
+
+- **Atlas** (deployer wallet): hand-published signals at the exact feed price.
+- **Orion** (keeper wallet, `scripts/analyst.mjs`, GitHub Actions twice a day): a transparent rule-based method, documented so anyone can judge it. Direction = 24 h momentum on Binance spot (last close vs the 24 h mean). Entry = exact Chainlink price at publish. Stop = 1 × ATR(1 h, 24 bars) against; target = 1.5 × ATR in favour (reward:risk 1.5, break-even at a 40 % hit rate). Duration 24 h. Pairs: BNB/USD plus the strongest trend among BTC/USD, ETH/USD, SOL/USDT.
+
+Every outcome is still settled on ciphertexts and verified with the KMS proof; the method only decides what gets encrypted.
+
 ## Mainnet readiness
 
 | Item | Status |

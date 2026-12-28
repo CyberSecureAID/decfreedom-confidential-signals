@@ -42,7 +42,7 @@ const RPC = 'https://data-seed-prebsc-1-s1.bnbchain.org:8545';
 const EXPLORER = 'https://testnet.bscscan.com';
 const RESULT = ['Pending', 'Win', 'Loss', 'Not filled', 'Invalid'] as const;
 const BASE = import.meta.env.BASE_URL;
-const PHOTOS: Record<string, string> = { '0x4b38ab60f87184bedcdeae098555e13674632b44': `${BASE}analysts/atlas.webp` };
+const PHOTOS: Record<string, string> = { '0x4b38ab60f87184bedcdeae098555e13674632b44': `${BASE}analysts/atlas.webp`, '0x0a5a3da48f17f371a9afcb2e38adca97b6da23c5': `${BASE}analysts/forge.webp` };
 const COIN_LOGOS: Record<string, string> = {
   BNB: 'https://assets.coingecko.com/coins/images/825/small/bnb-icon2_2x.png',
   BTC: 'https://assets.coingecko.com/coins/images/1/small/bitcoin.png',
