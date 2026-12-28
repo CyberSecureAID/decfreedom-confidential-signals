@@ -3,7 +3,7 @@
 // can be left at any step with Exit, and switches tabs as it walks through every section.
 import { t, lang, setLang } from './i18n';
 
-export type TourStep = { tab: 'track' | 'analyst' | 'follower' | 'keeper'; sel: string; title: string; body: string };
+export type TourStep = { tab: 'track' | 'analyst' | 'follower' | 'keeper' | 'verify'; sel: string; title: string; body: string };
 
 const STEPS: TourStep[] = [
   { tab: 'track', sel: '.facts', title: 'The numbers at a glance', body: 'Signals on-chain, analysts, hit rate of the settled signals, and the one that matters: zero levels ever revealed publicly.' },
@@ -18,6 +18,7 @@ const STEPS: TourStep[] = [
   { tab: 'follower', sel: '.an', title: 'Subscribe', body: 'Subscriptions last 30 days. If the payment did not go through, the levels you decrypt are zeros, never the real ones.' },
   { tab: 'keeper', sel: '.card:nth-of-type(1)', title: 'Settlement', body: 'Anyone can poke a signal with the Chainlink price. The contract updates encrypted flags, seals the outcome at expiry and verifies the KMS proof on-chain. A keeper does it every 10 minutes.' },
   { tab: 'keeper', sel: '.sigs', title: 'Pending signals', body: 'Open signals waiting for price updates or for their proof. Try Poke yourself: it costs only testnet gas and reveals nothing.' },
+  { tab: 'verify', sel: '.card:nth-of-type(1)', title: 'Verify it yourself', body: 'Every contract address with its verified source, the Zama host contracts the app relies on, and the finalize transaction of each verified outcome. Nothing here requires trusting us.' },
 ];
 
 const ES: Record<string, string> = {
@@ -45,6 +46,7 @@ const ES: Record<string, string> = {
   'Anyone can poke a signal with the Chainlink price. The contract updates encrypted flags, seals the outcome at expiry and verifies the KMS proof on-chain. A keeper does it every 10 minutes.': 'Cualquiera puede hacer poke con el precio de Chainlink. El contrato actualiza marcas cifradas, sella el resultado al vencer y verifica la prueba del KMS en cadena. Un keeper lo hace cada 10 minutos.',
   'Pending signals': 'Señales pendientes',
   'Open signals waiting for price updates or for their proof. Try Poke yourself: it costs only testnet gas and reveals nothing.': 'Señales abiertas a la espera de precios o de su prueba. Prueba Poke tú mismo: solo cuesta gas de testnet y no revela nada.',
+  'Verify it yourself': 'Verifícalo tú mismo', 'Every contract address with its verified source, the Zama host contracts the app relies on, and the finalize transaction of each verified outcome. Nothing here requires trusting us.': 'Cada dirección de contrato con su código verificado, los contratos de Zama de los que depende la app y la transacción finalize de cada resultado verificado. Nada de esto exige confiar en nosotros.',
   'Exit': 'Salir', 'Back': 'Atrás', 'Next': 'Siguiente', 'Done': 'Listo', 'Step': 'Paso', 'of': 'de',
 };
 const tt = (s: string) => (lang === 'es' ? (ES[s] ?? s) : s);
