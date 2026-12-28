@@ -19,8 +19,15 @@ import { bscTestnet } from 'viem/chains';
 import deployments from '../../deployments.bscTestnet.json';
 import { signalsAbi, tokenAbi, feedAbi } from './abi';
 // The Zama SDK (and its WASM) is loaded only when a wallet action needs it, keeping first paint light.
-const fhe = () => import('./fhe');
+// After a new deployment the hashed chunk name changes; a page loaded before it would 404 on the lazy import.
+// Reload once in that case instead of failing the action.
+const fhe = () => import('./fhe').catch((e) => {
+  if (/dynamically imported module|Loading chunk|import\(\)/i.test(String(e?.message)) && sessionStorage.getItem('cs-reloaded') !== '1') { sessionStorage.setItem('cs-reloaded', '1'); location.reload(); }
+  throw new Error(t('The app was updated while this page was open. Reload the page and try again.'));
+});
+window.addEventListener('load', () => sessionStorage.removeItem('cs-reloaded'));
 import { fetchIndexed, GOLDSKY_URL } from './indexer';
+import { tradeState } from './chart';
 import { t, lang, setLang } from './i18n';
 import { chartSVG, candlesFor, bindCharts, onChartData, hasMarket, fmtP, sourceOfChart } from './chart';
 import { startTour, endTour, tourActive } from './tour';
@@ -876,10 +883,24 @@ const matchA = (a: Analyst) => { const q = S.q.trim().toLowerCase(); return !q |
 const filteredSignals = () => S.signals.filter(matchQ);
 const filteredAnalysts = () => S.analysts.filter(matchA);
 
+// For a viewer who holds the levels, a still-open signal whose stop or target was already touched (market data)
+// is shown apart: the chain will only confirm it at expiry.
+function estimatedClosed(s: Signal): boolean {
+  const c = S.clear[s.id.toString()]; if (!c || c.entry === 0n) return false;
+  const pair = PAIR_NAMES[s.pair] ?? ''; const cs = candlesFor(pair, s.publishedAt, s.expiresAt, pokes[s.id.toString()] ?? []);
+  if (cs.length < 2) return false;
+  const ph = tradeState(cs, { entry: Number(c.entry) / 1e8, stop: Number(c.stop) / 1e8, target: Number(c.target) / 1e8 }, s.publishedAt, Math.max(1, cs[1].t - cs[0].t)).phase;
+  return ph === 'stop' || ph === 'target';
+}
 function signalsView() {
-  const open = filteredSignals().filter((s) => s.status === 0 && s.expiresAt * 1000 > Date.now()), rest = filteredSignals().filter((s) => !(s.status === 0 && s.expiresAt * 1000 > Date.now()));
+  const live = (s: Signal) => s.status === 0 && s.expiresAt * 1000 > Date.now();
+  const open = filteredSignals().filter((s) => live(s) && !estimatedClosed(s));
+  const closing = filteredSignals().filter((s) => live(s) && estimatedClosed(s));
+  const rest = filteredSignals().filter((s) => !live(s));
   return `<section class="card"><h2>${t('Open signals')} <span class="muted">(${open.length})</span></h2><p class="sub">${t('Every signal is a public fact; its levels are not. Outcomes appear only after the Zama KMS proof is verified on-chain.')}</p>
     ${list(open, decryptBtn, S.q ? t('Nothing matches your search.') : t('No open signals right now.'))}</section>
+    ${closing.length ? `<section class="card" style="margin-top:14px"><h2>${t('Closed · awaiting settlement')} <span class="muted">(${closing.length})</span></h2><p class="sub">${t('Your decrypted levels show stop or target already touched (market data). The contract confirms it with the KMS proof at expiry.')}</p>
+    ${list(closing, decryptBtn, '')}</section>` : ''}
     <section class="card" style="margin-top:14px"><h2>${t('Settled & pending')} <span class="muted">(${rest.length})</span></h2>
     ${list(rest, decryptBtn, S.q ? t('Nothing matches your search.') : t('No settled signals yet.'))}</section>`;
 }

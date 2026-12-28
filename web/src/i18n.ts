@@ -11,6 +11,8 @@ const ES: Record<string, string> = {
   'Connect wallet': 'Conectar wallet',
   'Install MetaMask': 'Instalar MetaMask',
   'Price': 'Precio',
+  'The app was updated while this page was open. Reload the page and try again.': 'La app se actualizó mientras esta página estaba abierta. Recárgala e inténtalo otra vez.',
+  'Closed · awaiting settlement': 'Cerradas · pendientes de liquidación', 'Your decrypted levels show stop or target already touched (market data). The contract confirms it with the KMS proof at expiry.': 'Tus niveles descifrados muestran el stop o el objetivo ya tocados (datos de mercado). El contrato lo confirma con la prueba del KMS al vencer.',
   'Waiting for entry': 'Esperando la entrada', 'Filled': 'Entrada', 'running': 'en curso', 'Stop hit': 'Stop tocado', 'Target hit': 'Objetivo tocado',
   'This wallet has never claimed cUSDt. Press Faucet · 1,000 cUSDt (top right) first, wait for the confirmation, then Renew.': 'Esta billetera nunca ha reclamado cUSDt. Pulsa primero Faucet · 1,000 cUSDt (arriba a la derecha), espera la confirmación y luego Renovar.', 'Faucet · claimed': 'Faucet · reclamado',
   'Get cUSDt from the faucet first; a payment without balance is recorded as not paid.': 'Consigue cUSDt en el faucet primero; un pago sin saldo queda registrado como no pagado.',
