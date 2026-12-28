@@ -18,7 +18,8 @@
   --sans: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: #05070a; color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+html { background: #05070a; }
+html, body { margin: 0; color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
 body::before {
   content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
   background:
@@ -27,6 +28,8 @@ body::before {
     repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 56px),
     repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 56px);
 }
+/* ambient backdrop (see backdrop.ts): tiny canvas upscaled, soft by construction */
+.backdrop { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; filter: blur(2px) saturate(1.1); opacity: 0.9; }
 button { font: inherit; color: inherit; cursor: pointer; }
 input, select { font: inherit; }
 a { color: inherit; }

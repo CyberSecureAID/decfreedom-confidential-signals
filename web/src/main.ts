@@ -1,4 +1,5 @@
 import './style.css';
+import { mountBackdrop } from './backdrop';
 import {
   createPublicClient,
   createWalletClient,
@@ -21,6 +22,8 @@ import { encryptUint64s, publicDecryptWithProof, userDecrypt } from './fhe';
 import { t, lang, setLang } from './i18n';
 import { chartSVG, candlesFor, bindCharts, onChartData, hasMarket, fmtP, sourceOfChart } from './chart';
 import { startTour, endTour, tourActive } from './tour';
+
+mountBackdrop();
 
 // ------------------------------------------------------------------ config
 const CFG = deployments as {
