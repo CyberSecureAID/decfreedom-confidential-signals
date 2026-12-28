@@ -48,8 +48,9 @@ const sourceOf = (pair: string) => (pair === 'DEMO/USD' ? 'Demo feed' : pair.end
 const HIDDEN_PAIRS = new Set(['BNB/USDT', 'BTC/USDT', 'ETH/USDT']); // mirrors kept on-chain, Chainlink pairs preferred in the UI
 const visiblePairs = () => Object.keys(CFG.pairs).filter((p) => !HIDDEN_PAIRS.has(p));
 const DECFREEDOM = 'https://decfreedom.com';
-type Tab = 'track' | 'analyst' | 'follower' | 'keeper';
-const TABS: Record<Tab, string> = { track: 'Track record', analyst: 'Publish', follower: 'Follow', keeper: 'Settlement' };
+type Tab = 'track' | 'analyst' | 'follower' | 'keeper' | 'verify';
+const TABS: Record<Tab, string> = { track: 'Track record', analyst: 'Publish', follower: 'Follow', keeper: 'Settlement', verify: 'Verify' };
+const ZAMA = { acl: '0x9Adac873Ae2f737AF011f0778305Cff0B220ac36', executor: '0x24f6bBCd97E2FE90E43cb9C32B89A9828d8Ece08', kms: '0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB', inputVerifier: '0xDd378841F0125656b97818d9d371e1027Df4c424' };
 const pokes: Record<string, [number, number][]> = {};
 
 // ------------------------------------------------------------------ state
@@ -62,7 +63,8 @@ type Analyst = {
   published: number; wins: number; losses: number; notFilled: number; invalid: number;
 };
 const S = {
-  tab: ((['track', 'analyst', 'follower', 'keeper'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'track') as Tab),
+  tab: ((['track', 'analyst', 'follower', 'keeper', 'verify'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'track') as Tab),
+  proofs: {} as Record<string, { tx: Hex; block: bigint; result: number }>,
   account: undefined as Address | undefined,
   chainId: undefined as number | undefined,
   hasWallet: typeof (window as unknown as { ethereum?: unknown }).ethereum !== 'undefined',
@@ -244,6 +246,8 @@ async function loadPokes() {
     const CHUNK = 2000n, N = 6n; // ~12k blocks back, in RPC-friendly chunks
     const ranges = Array.from({ length: Number(N) }, (_, i) => ({ fromBlock: latest - CHUNK * BigInt(i + 1) + 1n, toBlock: latest - CHUNK * BigInt(i) }));
     const logs = (await Promise.all(ranges.map((r) => publicClient.getContractEvents({ ...C, eventName: 'SignalPoked', ...r }).catch(() => [])))).flat();
+    const fin = (await Promise.all(ranges.map((r) => publicClient.getContractEvents({ ...C, eventName: 'SignalFinalized', ...r }).catch(() => [])))).flat();
+    for (const l of fin) { const { id, result } = l.args as { id: bigint; result: number }; S.proofs[id.toString()] = { tx: l.transactionHash, block: l.blockNumber, result: Number(result) }; }
     const byId: Record<string, [number, number][]> = {};
     for (const l of logs) {
       const { id, price: pr, updatedAt } = l.args as { id: bigint; price: bigint; updatedAt: bigint };
@@ -361,7 +365,7 @@ function render() {
     <nav class="tabs" role="tablist">
       ${(Object.keys(TABS) as Tab[]).map((k) => `<button role="tab" class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${t(TABS[k])}</button>`).join('')}
     </nav>
-    ${!S.loaded ? `<div class="card empty">${t('Loading on-chain data…')}</div>` : S.tab === 'track' ? trackView() : S.tab === 'analyst' ? analystView(m) : S.tab === 'follower' ? followerView() : keeperView()}
+    ${!S.loaded ? `<div class="card empty">${t('Loading on-chain data…')}</div>` : S.tab === 'track' ? trackView() : S.tab === 'analyst' ? analystView(m) : S.tab === 'follower' ? followerView() : S.tab === 'keeper' ? keeperView() : verifyView()}
     <details class="logbox"><summary>${t('Activity log')} <span class="muted">(${S.log.length})</span></summary>
       <div class="log">${S.log.map((l) => `<div class="${l.k ?? ''}"><span class="t">${l.t}</span>${esc(l.m)}</div>`).join('') || `<div class="muted">${t('Nothing yet')}</div>`}</div></details>
     ${footer()}
@@ -660,6 +664,35 @@ function keeperView() {
       ${s.status === 0 && s.expiresAt * 1000 > Date.now() ? `<button class="btn ghost sm" data-act="poke" data-id="${s.id}" ${S.busy || !S.account ? 'disabled' : ''}>${t('Poke')}</button>` : ''}
       ${s.status === 0 ? `<button class="btn ghost sm" data-act="seal" data-id="${s.id}" ${S.busy || !S.account ? 'disabled' : ''}>${t('Seal')}</button>` : ''}
       ${s.status === 1 ? `<button class="btn sm solid" data-act="finalize" data-id="${s.id}" ${S.busy || !S.account ? 'disabled' : ''}>${t('Finalize with KMS proof')}</button>` : ''}`, t('Everything is settled.'))}`;
+}
+
+function verifyView() {
+  const done = S.signals.filter((s) => s.status === 2);
+  const row = (label: string, addr: string, extra = '') => `<tr><td>${label}</td><td class="mono"><a href="${EXPLORER}/address/${addr}" target="_blank" rel="noopener">${addr}</a></td><td>${extra}</td></tr>`;
+  return `<section class="grid two">
+    <div class="card"><h3>${t('Verify it yourself')}</h3><p class="sub">${t('Everything a reviewer needs to check this deployment without trusting us.')}</p>
+      <table class="vt"><tbody>
+        ${row('ConfidentialSignals', SIGNALS, `<a href="https://repo.sourcify.dev/97/${SIGNALS}" target="_blank" rel="noopener">Sourcify</a>`)}
+        ${row(t('Payment token (ERC-7984)'), TOKEN, `<a href="https://repo.sourcify.dev/97/${TOKEN}" target="_blank" rel="noopener">Sourcify</a>`)}
+        ${Object.entries(CFG.pairs).filter(([p]) => !HIDDEN_PAIRS.has(p) && p !== 'DEMO/USD').map(([p, a]) => row(`Feed ${p}`, a, p.endsWith('/USD') ? 'Chainlink' : t('Spot mirror (keeper, 10 min)'))).join('')}
+      </tbody></table>
+      <h4 class="h">${t('Zama host contracts on BSC testnet')}</h4>
+      <table class="vt"><tbody>${row('ACL', ZAMA.acl)}${row('FHEVM Executor', ZAMA.executor)}${row('KMS Verifier', ZAMA.kms)}${row('Input Verifier', ZAMA.inputVerifier)}</tbody></table>
+    </div>
+    <div class="card"><h3>${t('How to audit an outcome')}</h3>
+      <ol class="steps">
+        <li>${t('Open the finalize transaction of a signal (list on the right). Its input holds the outcome handle, the KMS cleartext and the KMS signatures.')}</li>
+        <li>${t('The contract reverts unless <code>FHE.checkSignatures</code> accepts those signatures against the KMS Verifier above, so a mined finalize is a verified outcome.')}</li>
+        <li>${t('Compare the outcome handle in the transaction with <code>getSignal(id)</code>: they must match. Levels never appear in any transaction, log or storage slot in clear.')}</li>
+        <li>${t('Source code: Sourcify full match for every contract; tests and CI in the repository.')}</li>
+      </ol>
+      <p class="note"><a href="https://github.com/CyberSecureAID/decfreedom-confidential-signals/blob/main/CONFIDENTIALITY.md" target="_blank" rel="noopener">CONFIDENTIALITY.md</a> · <a href="https://github.com/CyberSecureAID/decfreedom-confidential-signals/blob/main/SECURITY.md" target="_blank" rel="noopener">SECURITY.md</a></p>
+    </div>
+  </section>
+  <h3 class="h">${t('Verified outcomes')}</h3>
+  ${done.length ? `<table class="vt wide"><thead><tr><th>#</th><th>${t('Pair')}</th><th>${t('Result')}</th><th>${t('Outcome handle')}</th><th>${t('Finalize transaction')}</th></tr></thead><tbody>
+    ${done.map((s) => { const p = S.proofs[s.id.toString()]; return `<tr><td class="mono">#${s.id}</td><td>${esc(PAIR_NAMES[s.pair] ?? '')} <span class="${s.isLong ? 'up' : 'down'}">${s.isLong ? t('LONG') : t('SHORT')}</span></td><td><span class="tag ${s.result === 1 ? 'win' : s.result === 2 ? 'loss' : ''}">${t(RESULT[s.result])}</span></td><td class="mono small">${short(s.outcomeHandle)}</td><td class="mono">${p ? `<a href="${EXPLORER}/tx/${p.tx}" target="_blank" rel="noopener">${short(p.tx)} ↗</a>` : `<a href="${EXPLORER}/address/${SIGNALS}#events" target="_blank" rel="noopener">events ↗</a>`}</td></tr>`; }).join('')}
+  </tbody></table>` : `<div class="empty">${t('No verified outcomes yet. Signals settle at expiry.')}</div>`}`;
 }
 
 // ------------------------------------------------------------------ events
