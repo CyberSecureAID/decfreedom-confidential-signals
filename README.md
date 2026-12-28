@@ -6,6 +6,14 @@
 >
 > Status: deployed on BSC testnet and exercised end to end with the real Zama relayer and KMS (encrypt → publish → user-decrypt → poke → seal → KMS public decryption → on-chain proof verification). 17/17 tests, CI on every push, permissionless keeper running every 10 minutes. Demo video and X thread pending. Built by [DecFreedom](https://decfreedom.com) with AI assistance (Claude); product direction, review and operation by the DecFreedom team.
 
+## Judge's path (3 minutes)
+
+1. Open the **[live demo](https://cybersecureaid.github.io/decfreedom-confidential-signals/)** → *Track record*. Every signal shows its three levels as encrypted dots; nobody without a paid subscription can read them, including us.
+2. *Verify* tab → each verified outcome links to its `finalize` transaction on BscScan. That transaction carries the KMS cleartext and signatures; the contract reverted unless `FHE.checkSignatures` accepted them.
+3. Same tab → every contract address links to its **Sourcify full match** (source = bytecode on chain).
+4. Want to publish one yourself? *Publish* tab, MetaMask on BSC testnet, levels are encrypted in your browser with the Zama SDK before the transaction is sent; *Follow* tab lets you pay in confidential cUSDt and decrypt.
+5. Read [CONFIDENTIALITY.md](CONFIDENTIALITY.md) (what is encrypted, who decrypts, trust model) and [SECURITY.md](SECURITY.md) (self-review with two findings fixed before launch).
+
 ## The problem
 
 Trading-signal services ask you to trust a screenshot. Publishing a signal on a public chain would make it verifiable, but it would also give the strategy away for free: anyone could read the entry, stop and target the moment they are posted.
@@ -83,6 +91,18 @@ SOLC_LOCAL=1 npx hardhat run scripts/deploy.ts --network bscTestnet
 ```
 
 Zama host contracts on BSC testnet are resolved automatically by `ZamaMultiChainConfig` (chain id 97).
+
+## Mainnet readiness
+
+| Item | Status |
+|---|---|
+| Host-chain config | `ZamaMultiChainConfig` resolves Zama's ACL / Executor / KMS by `block.chainid`; BSC mainnet (56) is already in the table. No code change to go to mainnet. |
+| Price feeds | Chainlink aggregators per pair via `setFeed`; each signal snapshots its feed, so changing a feed later never affects open signals. |
+| Payment token | Any ERC-7984 token; on mainnet, a Zama confidential wrapper of USDT/USDC. |
+| Gas (measured on BSC testnet) | publish ≈ 963k · poke ≈ 480k · seal ≈ 675k · finalize ≈ 393k · subscribe ≈ 350k |
+| HCU budget | `poke` uses 4 comparisons and ~10 boolean ops on `euint64`/`ebool`; far below the per-transaction HCU limit. |
+| Keeper | Permissionless; any party can run `scripts/keeper.mjs`. Reference deployment: GitHub Actions every 10 min. |
+| Open items before real value | `maxStaleness` per feed (SECURITY.md F-7); third-party audit; multi-sig owner. |
 
 ## Trust model
 
