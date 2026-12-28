@@ -733,7 +733,7 @@ function statsCard(a: Analyst) {
   const span = Math.max(3600, (upcoming[upcoming.length - 1]?.expiresAt ?? now + 3600) - now);
   const clusters: { at: number; names: string[] }[] = [];
   for (const sg of upcoming) { const nm = (PAIR_NAMES[sg.pair] ?? '').split('/')[0]; const c = clusters[clusters.length - 1]; if (c && Math.abs(sg.expiresAt - c.at) < span * 0.04) c.names.push(nm); else clusters.push({ at: sg.expiresAt, names: [nm] }); }
-  const dots = clusters.map((c, i) => { const x = 12 + ((c.at - now) / span) * 82; const label = c.names.length > 3 ? `${c.names.length} ${t('signals')}` : c.names.join(' · '); return `<div class="tl-dot ${i === 0 ? 'next' : ''}" style="left:${x.toFixed(1)}%" title="${when(c.at)}"><span>${esc(label)}</span><em>${left(c.at)}</em></div>`; }).join('');
+  const dots = clusters.map((c, i) => { const x = 12 + ((c.at - now) / span) * 82; const label = c.names.length > 3 ? `${c.names.length} ${t('signals')}` : c.names.join(' · '); return `<div class="tl-dot ${i === 0 ? 'next' : ''} ${x > 70 ? 'al-r' : x < 22 ? 'al-l' : ''}" style="left:${x.toFixed(1)}%" title="${when(c.at)}"><span>${esc(label)}</span><em>${left(c.at)}</em></div>`; }).join('');
   const ghost = `<div class="wait">
     <div class="wait-grid">
       <div class="wait-tile"><b>${open.length}</b><span>${t('open signals')}</span></div>
