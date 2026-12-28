@@ -87,6 +87,8 @@ const S = {
   form: { pair: Object.keys(CFG.pairs).includes('BNB/USD') ? 'BNB/USD' : 'DEMO/USD', isLong: true, entry: '', stop: '', target: '', hours: '24', stopPct: false, targetPct: false },
   ddOpen: false,
   keepScroll: 0,
+  needFaucet: false,
+  acctMenu: false,
   feedPrice: {} as Record<string, number>,
   reg: { name: '', fee: '10' },
   demoPrice: '',
@@ -148,7 +150,7 @@ async function detectWallet() {
   wallet = createWalletClient({ chain: bscTestnet, transport: custom(e) });
   try {
     const [acc] = await wallet.getAddresses(); // eth_accounts: silent, no popup
-    if (acc) S.account = acc;
+    if (acc && localStorage.getItem('cs-disconnected') !== '1') S.account = acc;
     S.chainId = await wallet.getChainId();
   } catch { /* ignore */ }
   const p = e as unknown as { on?: (ev: string, cb: (x: unknown) => void) => void };
@@ -163,6 +165,7 @@ async function connect() {
   const e = eth();
   if (!e) { S.walletHelp = true; render(); return; }
   wallet = createWalletClient({ chain: bscTestnet, transport: custom(e) });
+  localStorage.removeItem('cs-disconnected');
   const [acc] = await wallet.requestAddresses();
   S.account = acc;
   S.chainId = await wallet.getChainId();
@@ -346,14 +349,31 @@ async function faucet() {
   await tx(hash, 'Faucet: 1,000 cUSDt');
 }
 
+const ZERO32 = '0x' + '0'.repeat(64);
+async function hasTokens(): Promise<boolean> {
+  const h = (await publicClient.readContract({ address: TOKEN, abi: tokenAbi, functionName: 'confidentialBalanceOf', args: [S.account!] })) as Hex;
+  return h !== ZERO32;
+}
 async function subscribe(analyst: Address) {
   const wc = w();
+  if (!(await hasTokens())) { toast(t('Get cUSDt from the faucet first; a payment without balance is recorded as not paid.'), 'err'); S.needFaucet = true; render(); return; }
   const until = Math.floor(Date.now() / 1000) + 3600;
   const h1 = await wc.writeContract({ address: TOKEN, abi: tokenAbi, functionName: 'setOperator', args: [SIGNALS, until], account: S.account!, chain: bscTestnet });
   await tx(h1, 'Allow payment (1 h)');
   const h2 = await wc.writeContract({ ...C, functionName: 'subscribe', args: [analyst], account: S.account!, chain: bscTestnet });
   await tx(h2, 'Subscribe');
   await refresh();
+  toast(t('Checking the encrypted payment flag (one signature)…'));
+  await checkPaid(analyst);
+}
+
+async function disconnect() {
+  const p = (window as unknown as { ethereum?: EIP1193Provider }).ethereum;
+  try { await p?.request({ method: 'wallet_revokePermissions', params: [{ eth_accounts: {} }] } as never); } catch { /* not supported by every wallet */ }
+  localStorage.setItem('cs-disconnected', '1');
+  S.account = undefined; S.acctMenu = false; S.clear = {}; S.subs = {}; S.balance = undefined;
+  toast(t('Disconnected. Connect wallet to use another account.'), 'ok');
+  render();
 }
 
 async function checkPaid(analyst: Address) {
@@ -361,7 +381,8 @@ async function checkPaid(analyst: Address) {
   const [, paidHandle] = await publicClient.readContract({ ...C, functionName: 'subscriptionOf', args: [S.account!, analyst] });
   const [paid] = await (await fhe()).userDecrypt(publicClient, wc, S.account!, SIGNALS, [paidHandle]);
   S.subs[analyst.toLowerCase()] = { ...S.subs[analyst.toLowerCase()], paid: Boolean(paid) };
-  toast(paid ? 'Payment flag: paid' : 'Payment flag: NOT paid (get cUSDt from the faucet and renew)', paid ? 'ok' : 'err');
+  toast(paid ? t('Payment confirmed: your levels will decrypt for you.') : t('Not paid: the wallet had no cUSDt at payment time. Get cUSDt and press Renew.'), paid ? 'ok' : 'err');
+  render();
 }
 
 async function reveal(sig: Signal) {
@@ -371,7 +392,8 @@ async function reveal(sig: Signal) {
     const h = await publicClient.readContract({ ...C, functionName: 'getSignalHandles', args: [sig.id] });
     handles = [h[0], h[1], h[2]];
   } else {
-    if (!subActive(sig.analyst)) throw new Error('Subscribe to this analyst first (Follow tab)');
+    if (!subActive(sig.analyst)) throw new Error(t('Subscribe to this analyst first (Follow tab)'));
+    if (subOf(sig.analyst)?.paid === false) throw new Error(t('This subscription is not paid: get cUSDt and press Renew in Follow.'));
     const hash = await wc.writeContract({ ...C, functionName: 'viewSignal', args: [sig.id], account: S.account!, chain: bscTestnet });
     await tx(hash, 'Request access');
     const v = await publicClient.readContract({ ...C, functionName: 'viewOf', args: [sig.id, S.account!] });
@@ -379,12 +401,24 @@ async function reveal(sig: Signal) {
   }
   toast('Sign the decryption permit in MetaMask (once per session)…');
   const [entry, stop, target] = (await (await fhe()).userDecrypt(publicClient, wc, S.account!, SIGNALS, handles)) as bigint[];
+  if (entry === 0n) { S.subs[sig.analyst.toLowerCase()] = { ...S.subs[sig.analyst.toLowerCase()], paid: false }; throw new Error(t('Not paid: the wallet had no cUSDt at payment time. Get cUSDt and press Renew in Follow.')); }
   S.clear[sig.id.toString()] = { entry, stop, target };
-  if (entry === 0n) toast('Levels decrypt to 0: this subscription did not pay', 'err'); else toast('Levels decrypted for you only', 'ok');
+  S.subs[sig.analyst.toLowerCase()] = { ...S.subs[sig.analyst.toLowerCase()], paid: true };
+  toast(t('Levels decrypted for you only'), 'ok');
 }
 
-async function poke(id: bigint) { const wc = w(); await tx(await wc.writeContract({ ...C, functionName: 'poke', args: [id], account: S.account!, chain: bscTestnet }), `Poke #${id}`); await refresh(); }
-async function seal(id: bigint) { const wc = w(); await tx(await wc.writeContract({ ...C, functionName: 'seal', args: [id], account: S.account!, chain: bscTestnet }), `Seal #${id}`); await refresh(); }
+async function poke(id: bigint) {
+  const wc = w(); const before = S.signals.find((x) => x.id === id)?.lastPrice;
+  await tx(await wc.writeContract({ ...C, functionName: 'poke', args: [id], account: S.account!, chain: bscTestnet }), `Poke #${id}`); await refresh();
+  const after = S.signals.find((x) => x.id === id)?.lastPrice;
+  toast(after !== undefined && after !== before ? `${t('Price pushed into the signal')}: ${fmtP(Number(after) / 1e8)}` : t('Poked. The feed price had not changed since the last poke, so the encrypted flags stay the same.'), 'ok');
+}
+async function seal(id: bigint) {
+  const wc = w(); const sig = S.signals.find((x) => x.id === id);
+  if (sig && sig.expiresAt * 1000 > Date.now() && !same(sig.analyst, S.account)) throw new Error(t('Only the analyst can seal before expiry. Anyone can seal once it has expired.'));
+  await tx(await wc.writeContract({ ...C, functionName: 'seal', args: [id], account: S.account!, chain: bscTestnet }), `Seal #${id}`); await refresh();
+  toast(t('Sealed: the encrypted outcome is now publicly decryptable. The keeper (or Finalize) will carry the KMS proof on-chain.'), 'ok');
+}
 async function finalize(sig: Signal) {
   const wc = w();
   toast('Fetching the KMS public decryption and its proof…');
@@ -433,7 +467,17 @@ function walletPill() {
     ? `<span class="pill"><span class="dot"></span>BSC Testnet${S.balance !== undefined ? ` · ${(Number(S.balance) / 1e18).toFixed(3)} tBNB` : ''}</span>`
     : `<button class="pill warn" data-act="switch" title="Click to switch"><span class="dot"></span>${t('Wrong network · switch')}</button>`;
   const fox = `<img class="mm" src="${BASE}metamask.svg" alt="MetaMask" width="16" height="16">`;
-  return `${net}<span class="pill acct" title="${S.account}">${fox}${short(S.account)}</span>`;
+  const paidSubs = Object.entries(S.subs).filter(([, v]) => v.paid && v.until * 1000 > Date.now());
+  const days = paidSubs.length ? Math.max(0, Math.ceil((Math.max(...paidSubs.map(([, v]) => v.until)) - Date.now() / 1000) / 86400)) : undefined;
+  const label = days !== undefined ? `<b class="days">${days}d</b>…${S.account.slice(-4)}` : short(S.account);
+  return `${net}<span class="acct-wrap" data-acct><button class="pill acct" data-acct-toggle title="${S.account}${days !== undefined ? ` · ${days} ${t('days of subscription left')}` : ''}" aria-expanded="${S.acctMenu}">${fox}${label}</button>
+    ${S.acctMenu ? `<div class="acct-menu">
+      <div class="am-row"><span class="muted">${t('Account')}</span><span class="mono">${short(S.account)}</span></div>
+      ${days !== undefined ? `<div class="am-row"><span class="muted">${t('Subscription')}</span><span class="up">${days} ${t('days left')}</span></div>` : ''}
+      <div class="am-row"><span class="muted">${t('Network')}</span><span>${onChain() ? 'BSC Testnet' : t('Wrong network')}</span></div>
+      <button class="btn ghost sm" data-copy-acct>${t('Copy address')}</button>
+      <button class="btn ghost sm" data-disconnect>${t('Disconnect')}</button>
+    </div>` : ''}</span>`;
 }
 
 function footer() {
@@ -637,7 +681,7 @@ function chartBlock(s: Signal) {
   const pk = pokes[s.id.toString()] ?? [];
   if (!hasMarket(pair) && pk.length < 4) return '';
   const candles = candlesFor(pair, s.publishedAt, s.expiresAt, pk);
-  const lv = c ? { entry: Number(c.entry) / 1e8, stop: Number(c.stop) / 1e8, target: Number(c.target) / 1e8 } : undefined;
+  const lv = c && c.entry > 0n ? { entry: Number(c.entry) / 1e8, stop: Number(c.stop) / 1e8, target: Number(c.target) / 1e8 } : undefined;
   const src = sourceOfChart(pair);
   const label = src === 'market' ? `${pair.split('/')[0]}/USDT · Binance` : src === 'gecko' ? `${pair.split('/')[0]} · CoinGecko` : src === 'pokes' ? t('on-chain pokes') : '';
   return `<div class="chart">${chartSVG(s.id.toString(), candles, lv, s.isLong, s.publishedAt, s.expiresAt, Number(s.lastPrice) / 1e8, label)}</div>`;
@@ -791,7 +835,7 @@ function statsCard(a: Analyst) {
 function tradeMini(s: Signal) {
   const pair = PAIR_NAMES[s.pair] ?? ''; const c = S.clear[s.id.toString()]; const pk = pokes[s.id.toString()] ?? [];
   const candles = candlesFor(pair, s.publishedAt, s.expiresAt, pk);
-  const lv = c ? { entry: Number(c.entry) / 1e8, stop: Number(c.stop) / 1e8, target: Number(c.target) / 1e8 } : undefined;
+  const lv = c && c.entry > 0n ? { entry: Number(c.entry) / 1e8, stop: Number(c.stop) / 1e8, target: Number(c.target) / 1e8 } : undefined;
   const chart = candles.length >= 2 ? chartSVG('day-' + s.id.toString(), candles, lv, s.isLong, s.publishedAt, s.expiresAt, Number(s.lastPrice) / 1e8, '') : `<div class="empty small">${t('No price history for this window.')}</div>`;
   return `<div class="tm ${s.result === 1 ? 'w' : 'l'}"><div class="tm-top"><div class="pair">${coinLogo(pair)}<b>${esc(pair)}</b><span class="${s.isLong ? 'up' : 'down'}">${s.isLong ? t('LONG') : t('SHORT')}</span><span class="muted mono">#${s.id}</span></div><span class="tag ${s.result === 1 ? 'win' : 'loss'}">${t(RESULT[s.result])}</span></div>
     <div class="tm-when muted">${when(s.publishedAt)} → ${when(s.expiresAt)}</div>
@@ -885,7 +929,7 @@ function followerView() {
       <div class="fh-name"><b>${esc(feat.name)}</b><span class="mono muted">${short(feat.address)}</span></div>
       <div class="fh-meta"><span><b>${feat.published}</b>${t('published')}</span><span><b>${feat.wins + feat.losses}</b>${t('settled')}</span><span><b>${formatUnits(feat.fee, 6)}</b>cUSDt / 30 d</span></div>
       <button class="btn ${featActive ? 'ghost' : 'solid'}" data-act="subscribe" data-a="${feat.address}" ${S.busy || !S.account ? 'disabled' : ''}>${featActive ? t('Renew') : t('Subscribe')} · ${formatUnits(feat.fee, 6)} cUSDt</button>
-      ${featActive ? `<span class="fh-state up">${t('Subscribed')} · ${left(subOf(feat.address)!.until)}</span>` : `<span class="fh-state muted">${t('Not subscribed')}</span>`}
+      ${featActive ? (subOf(feat.address)?.paid === false ? `<span class="fh-state down">${t('Not paid: no cUSDt at payment time. Get cUSDt and press Renew.')}</span>` : `<span class="fh-state up">${t('Subscribed')} · ${left(subOf(feat.address)!.until)}${subOf(feat.address)?.paid ? ` · ${t('paid')}` : ''}</span>${subOf(feat.address)?.paid === undefined ? `<button class="linkbtn" data-check="${feat.address}">${t('Check payment')}</button>` : ''}`) : `<span class="fh-state muted">${t('Not subscribed')}</span>`}
     </div>
     <div class="fh-right">
       <button class="btn ghost sm fh-faucet" data-act="faucet" ${S.busy || !S.account ? 'disabled' : ''}>${t('Faucet · 1,000 cUSDt')}</button>
@@ -925,7 +969,7 @@ function keeperView() {
   <h2 class="h">${t('Pending settlement')}</h2>
   ${list(pending, (s) => `
       ${s.status === 0 && s.expiresAt * 1000 > Date.now() ? `<button class="btn ghost sm" data-act="poke" data-id="${s.id}" ${S.busy || !S.account ? 'disabled' : ''}>${t('Poke')}</button>` : ''}
-      ${s.status === 0 ? `<button class="btn ghost sm" data-act="seal" data-id="${s.id}" ${S.busy || !S.account ? 'disabled' : ''}>${t('Seal')}</button>` : ''}
+      ${s.status === 0 ? `<button class="btn ghost sm" data-act="seal" data-id="${s.id}" ${S.busy || !S.account || (s.expiresAt * 1000 > Date.now() && !same(s.analyst, S.account)) ? 'disabled' : ''} title="${s.expiresAt * 1000 > Date.now() && !same(s.analyst, S.account) ? t('Only the analyst can seal before expiry') : ''}">${t('Seal')}</button>` : ''}
       ${s.status === 1 ? `<button class="btn sm solid" data-act="finalize" data-id="${s.id}" ${S.busy || !S.account ? 'disabled' : ''}>${t('Finalize with KMS proof')}</button>` : ''}`, t('Everything is settled.'))}`;
 }
 
@@ -998,9 +1042,13 @@ function bind() {
   const sb = document.querySelector<HTMLInputElement>('[data-search]');
   if (sb) { sb.oninput = () => { S.q = sb.value; const pos = sb.selectionStart; render(); const nb = document.querySelector<HTMLInputElement>('[data-search]'); if (nb) { nb.focus(); nb.setSelectionRange(pos, pos); } }; }
   const sc = document.querySelector<HTMLElement>('[data-search-clear]'); if (sc) sc.onclick = () => { S.q = ''; render(); };
+  const at = document.querySelector<HTMLElement>('[data-acct-toggle]'); if (at) at.onclick = (e) => { e.stopPropagation(); S.acctMenu = !S.acctMenu; render(); };
+  const dc2 = document.querySelector<HTMLElement>('[data-disconnect]'); if (dc2) dc2.onclick = () => void disconnect();
+  const cpa = document.querySelector<HTMLElement>('[data-copy-acct]'); if (cpa) cpa.onclick = async () => { try { await navigator.clipboard.writeText(S.account!); toast(t('Address copied'), 'ok'); } catch { /* ignore */ } };
   const ddt = document.querySelector<HTMLElement>('[data-dd-toggle]'); if (ddt) ddt.onclick = (e) => { e.stopPropagation(); S.ddOpen = !S.ddOpen; render(); };
   document.querySelectorAll<HTMLElement>('[data-pair]').forEach((b) => (b.onclick = () => { S.form.pair = b.dataset.pair!; S.ddOpen = false; render(); }));
   document.querySelectorAll<HTMLElement>('[data-unit]').forEach((b) => (b.onclick = () => { const k = b.dataset.unit as 'stopPct' | 'targetPct'; S.form[k] = !S.form[k]; render(); }));
+  document.querySelectorAll<HTMLElement>('[data-check]').forEach((b) => (b.onclick = () => run(t('Checking payment'), () => checkPaid(b.dataset.check as Address))));
   const uf = document.querySelector<HTMLElement>('[data-use-feed]'); if (uf) uf.onclick = () => { const v = S.feedPrice[S.form.pair]; if (v !== undefined) { S.form.entry = String(Number(v.toFixed(8))); render(); } };
   document.querySelectorAll<HTMLInputElement>('[data-form]').forEach((i) => (i.oninput = () => { (S.form as Record<string, unknown>)[i.dataset.form!] = i.value; if (i.tagName === 'SELECT') render(); }));
   document.querySelectorAll<HTMLInputElement>('[data-reg]').forEach((i) => (i.oninput = () => { (S.reg as Record<string, string>)[i.dataset.reg!] = i.value; }));
@@ -1028,7 +1076,7 @@ function bind() {
 }
 
 document.documentElement.lang = lang;
-document.addEventListener('click', (e) => { if (S.ddOpen && !(e.target as HTMLElement).closest('[data-dd]')) { S.ddOpen = false; render(); } });
+document.addEventListener('click', (e) => { const el = e.target as HTMLElement; let changed = false; if (S.ddOpen && !el.closest('[data-dd]')) { S.ddOpen = false; changed = true; } if (S.acctMenu && !el.closest('[data-acct]')) { S.acctMenu = false; changed = true; } if (changed) render(); });
 const modalOpen = () => !!(S.dayModal || S.walletHelp || S.welcome || S.ddOpen);
 onChartData(() => { if (!S.busy && !tourActive() && !modalOpen() && !document.activeElement?.matches('input')) render(); });
 render();
