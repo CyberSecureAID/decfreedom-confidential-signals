@@ -592,7 +592,7 @@ function walletHelp() {
       <a class="wl-role" href="https://link.trustwallet.com/open_url?coin_id=20000714&url=${encodeURIComponent(url)}" rel="noopener"><b>${t('Open in Trust Wallet')}</b><span>${t('Opens this page in the Trust Wallet browser')}</span></a>
       <button class="wl-role" data-copy-link><b>${t('Copy link')}</b><span>${t('Paste it in the Browser tab of any wallet app')}</span></button>
     </div>
-    <ol class="wh-steps"><li>${t('Open MetaMask or Trust Wallet on your phone.')}</li><li>${t('Tap the Browser tab (bottom bar in MetaMask, Discover in Trust Wallet).')}</li><li>${t('Paste the link and open it.')}</li><li>${t('Tap Connect wallet and switch to BNB Smart Chain testnet when asked.')}</li></ol>
+    <ol class="wh-steps"><li>${t('Open MetaMask or Trust Wallet on your phone.')}</li><li>${t('Tap the Browser tab (bottom bar in MetaMask, Discover in Trust Wallet).')}</li><li>${t('Paste the link and open it.')}</li><li>${t('Tap Connect wallet and switch to BNB Smart Chain testnet when asked.')}</li><li>${t('Gas on testnet is free:')} <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noopener">${t('official BNB testnet faucet')}</a>.</li></ol>
     <p class="wl-foot">${t('On a computer, install the MetaMask extension from')} <a href="https://metamask.io/download/" target="_blank" rel="noopener">metamask.io</a>.</p>
   </div></div>`;
 }
@@ -878,7 +878,7 @@ function followerView() {
       <div class="eyebrow">${t('Follow an analyst')}</div>
       <h2>${t('Pay in confidential cUSDt. Decrypt only what you paid for.')}</h2>
       <ol class="flow">
-        <li><i>1</i><div><b>${t('Get test tokens')}</b><p>${t('cUSDt is an ERC-7984 confidential token: even balances are encrypted.')}</p><button class="btn ghost sm" data-act="faucet" ${S.busy || !S.account ? 'disabled' : ''}>${t('Faucet · 1,000 cUSDt')}</button></div></li>
+        <li><i>1</i><div><b>${t('Get test tokens')}</b><p>${t('cUSDt is an ERC-7984 confidential token: even balances are encrypted.')} ${t('You also need a little tBNB for gas:')} <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noopener">${t('official BNB testnet faucet')}</a>.</p><button class="btn ghost sm" data-act="faucet" ${S.busy || !S.account ? 'disabled' : ''}>${t('Faucet · 1,000 cUSDt')}</button></div></li>
         <li><i>2</i><div><b>${t('Subscribe')}</b><p>${t('Two prompts: allow the contract to charge once, then pay. The amount moved is encrypted; the contract keeps an encrypted <i>paid</i> flag.')}</p></div></li>
         <li><i>3</i><div><b>${t('Decrypt')}</b><p>${t('Open any signal of that analyst and press <b>Decrypt levels</b>. You sign one permit per session; the KMS re-encrypts the levels for your browser only.')}</p></div></li>
       </ol>

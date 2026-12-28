@@ -11,6 +11,7 @@ const ES: Record<string, string> = {
   'Connect wallet': 'Conectar wallet',
   'Install MetaMask': 'Instalar MetaMask',
   'Price': 'Precio',
+  'You also need a little tBNB for gas:': 'También necesitas un poco de tBNB para el gas:', 'official BNB testnet faucet': 'faucet oficial de BNB testnet', 'Gas on testnet is free:': 'El gas en testnet es gratis:',
   'Another pair? Any Chainlink feed can be registered by the contract owner; on mainnet that is every major market.': '¿Otro par? El dueño del contrato puede registrar cualquier feed de Chainlink; en mainnet eso cubre todos los mercados principales.',
   'Switch between price and percent': 'Cambiar entre precio y porcentaje',
   'Entry, stop and target are encrypted; only subscribers and the analyst can draw them.': 'Entrada, stop y objetivo están cifrados; solo los suscriptores y el analista pueden dibujarlos.',
