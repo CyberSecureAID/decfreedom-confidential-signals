@@ -1,11 +1,13 @@
 name: Keeper loop (BSC testnet)
 # GitHub cron schedules are best effort and often skip 10-minute slots.
 # This job keeps one runner alive for ~5.5 h, runs the keeper every 10 min,
-# so no 10-minute slot is skipped. Re-run it (Actions → Run workflow) when it ends.
+# so no 10-minute slot is skipped, then starts the next loop itself (approved by the repo owner on Dec 28, 2026)
+# so settlement keeps running unattended through the judging period.
 on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: write
 concurrency:
   group: keeper-loop
   cancel-in-progress: false
@@ -29,3 +31,8 @@ jobs:
             node scripts/keeper.mjs || echo "keeper tick failed (will retry)"
             sleep 600
           done
+      - name: Start the next loop
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run keeper-loop.yml --ref main --repo "$GITHUB_REPOSITORY"
