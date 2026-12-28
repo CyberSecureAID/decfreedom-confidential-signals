@@ -20,7 +20,7 @@ Trading-signal services ask you to trust a screenshot. Publishing a signal on a 
 
 ## What this does
 
-An analyst publishes a signal whose **entry, stop and target are FHE-encrypted** with the Zama Protocol. Only paying followers can decrypt them. When the signal expires, the contract settles it **on the encrypted levels against a public price feed** and publishes only the outcome (win / loss / not filled / invalid), verified on-chain with the KMS public-decryption proof.
+An analyst publishes a signal whose **entry, stop and target are FHE-encrypted** with the Zama Protocol. Only paying followers can decrypt them. When the signal expires, the contract settles it **on the encrypted levels against a public price feed** and publishes only the outcome (win / loss / not filled / invalid; a filled signal that expires between its levels is closed at the last price), verified on-chain with the KMS public-decryption proof.
 
 The result is a track record anyone can audit, built from signals nobody but the subscribers could read.
 
@@ -44,12 +44,14 @@ The result is a track record anyone can audit, built from signals nobody but the
 
 | Contract | Address |
 |---|---|
-| ConfidentialSignals | [`0x0820b47c59e55596f8d929d89ee548e204ec79ad`](https://testnet.bscscan.com/address/0x0820b47c59e55596f8d929d89ee548e204ec79ad#code) · [Sourcify](https://repo.sourcify.dev/97/0x0820b47c59e55596f8d929d89ee548e204ec79ad) |
+| ConfidentialSignals | [`0x2420bf707c22bfbe7f962c13c24fa70ab0ae36f1`](https://testnet.bscscan.com/address/0x2420bf707c22bfbe7f962c13c24fa70ab0ae36f1#code) · [Sourcify](https://repo.sourcify.dev/97/0x2420bf707c22bfbe7f962c13c24fa70ab0ae36f1) |
 | ConfidentialUSDTest (ERC-7984, faucet) | [`0xdc2b671847154bfc1a744b0b8f96fbae237c5927`](https://testnet.bscscan.com/address/0xdc2b671847154bfc1a744b0b8f96fbae237c5927) |
 | Chainlink feeds (BNB, BTC, ETH / USD) | `0x2514…7526`, `0x5741…515C`, `0x143d…8BA7` |
 | Keeper-mirrored spot feeds (BNB, BTC, ETH, SOL / USDT) | see `deployments.bscTestnet.json` |
 
-Previous deployment `0xf27d…a2d9` (v1) was retired after the self-review in `SECURITY.md`; its full lifecycle run is kept below for reference.
+Previous deployments: `0x0820…79ad` (v2) was retired on Dec 28 after live settlements showed a semantic gap (a filled signal expiring between its levels was reported *Not filled*; it is now closed at the last price, see SECURITY.md F-10). `0xf27d…a2d9` (v1) was retired after the self-review. Both stay verified on BscScan; their full lifecycle runs are kept below for reference.
+
+**Settlement rule.** *Win* = target touched before stop, or expired filled on the profitable side of the entry. *Loss* = stop touched (stop and target in the same price range count as a loss), or expired filled on the losing side of, or exactly at, the entry. *Not filled* = the price never touched the entry. *Invalid* = inconsistent levels. All of it is computed on ciphertexts; the public sees only the result.
 
 Full lifecycle recorded on testnet by `scripts/smoke.mjs` (signal #2, about one minute end to end):
 

@@ -29,13 +29,17 @@ if (!paymentToken) {
   console.log(`ConfidentialUSDTest: ${paymentToken}`);
 }
 
-const feed = await viem.deployContract('MockPriceFeed', [8, DEMO_PAIR, 100_00000000n]);
-console.log(`MockPriceFeed (${DEMO_PAIR}): ${feed.address}`);
+let demoFeed = process.env.DEMO_FEED as Address | undefined;
+if (!demoFeed) {
+  const feed = await viem.deployContract('MockPriceFeed', [8, DEMO_PAIR, 100_00000000n]);
+  demoFeed = feed.address;
+  console.log(`MockPriceFeed (${DEMO_PAIR}): ${demoFeed}`);
+}
 
 const signals = await viem.deployContract('ConfidentialSignals', [paymentToken, deployer.account.address]);
 console.log(`ConfidentialSignals: ${signals.address}`);
 
-const pairs: Record<string, Address> = { [DEMO_PAIR]: feed.address };
+const pairs: Record<string, Address> = { [DEMO_PAIR]: demoFeed };
 for (const [pair, addr] of chainlinkFeeds) pairs[pair] = addr;
 for (const [pair, addr] of Object.entries(pairs)) {
   const hash = await signals.write.setFeed([keccak256(toHex(pair)), addr]);
@@ -56,7 +60,7 @@ const out = {
   deployer: deployer.account.address,
   ConfidentialSignals: signals.address,
   PaymentToken: paymentToken,
-  DemoFeed: feed.address,
+  DemoFeed: demoFeed,
   pairs,
   deployedAt: new Date().toISOString(),
 };

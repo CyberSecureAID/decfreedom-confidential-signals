@@ -2,7 +2,7 @@
   "network": "bscTestnet",
   "chainId": 97,
   "deployer": "0x4b38ab60f87184bedcdeae098555e13674632b44",
-  "ConfidentialSignals": "0x0820b47c59e55596f8d929d89ee548e204ec79ad",
+  "ConfidentialSignals": "0x2420bf707c22bfbe7f962c13c24fa70ab0ae36f1",
   "PaymentToken": "0xdc2b671847154bfc1a744b0b8f96fbae237c5927",
   "DemoFeed": "0x015771efedd6456b0e0aa8635a3ce4d19a8d2665",
   "pairs": {
@@ -15,7 +15,7 @@
     "ETH/USDT": "0x8c5951d88c637239de94ba2149b83182277f8ab8",
     "SOL/USDT": "0x8c182590a8884e9349bd6a255bb60e4775145588"
   },
-  "deployedAt": "2026-12-27T22:48:03.610Z",
+  "deployedAt": "2026-12-28T04:09:33.345Z",
   "marketFeeds": {
     "BNB/USDT": "0x9233bf3e7345912b6465e5065fdb36b865b35e91",
     "BTC/USDT": "0xb73c5a988c4f472b9f071f5b75272f406a48bacb",
@@ -23,6 +23,11 @@
     "SOL/USDT": "0x8c182590a8884e9349bd6a255bb60e4775145588"
   },
   "previous": [
+    {
+      "ConfidentialSignals": "0x0820b47c59e55596f8d929d89ee548e204ec79ad",
+      "retired": "2026-12-28T04:20:00Z",
+      "reason": "v2; replaced to fix settlement semantics: a filled signal expiring between its levels is now closed at the last price (Win/Loss) instead of being reported Not filled"
+    },
     {
       "ConfidentialSignals": "0xf27ddc3676421ddc776212a9b2182bd2c511a2d9",
       "retired": "2026-12-27T22:48:00Z",

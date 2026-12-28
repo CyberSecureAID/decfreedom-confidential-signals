@@ -18,7 +18,7 @@ This document answers the two questions a reviewer should ask of any confidentia
 | Subscription expiry | plaintext | public | everyone |
 
 Nothing about the levels is ever written in clear to storage, logs or return values. The only clear outputs the
-contract produces are the per-signal `Result` (win / loss / not filled / invalid) and the derived counters.
+contract produces are the per-signal `Result` (win / loss / not filled / invalid; a filled signal that expires between its levels is closed at the last price) and the derived counters. The comparison of the last price with the encrypted entry happens on ciphertexts too.
 
 ## 2. Flows
 

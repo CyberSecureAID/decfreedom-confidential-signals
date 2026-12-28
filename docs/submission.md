@@ -31,7 +31,7 @@ Context. Confidential Signals is the confidential layer of DecFreedom (decfreedo
 **Links**
 - Live demo: https://cybersecureaid.github.io/decfreedom-confidential-signals/
 - Repository: https://github.com/CyberSecureAID/decfreedom-confidential-signals
-- Contract (BSC testnet): https://testnet.bscscan.com/address/0x0820b47c59e55596f8d929d89ee548e204ec79ad
+- Contract (BSC testnet): https://testnet.bscscan.com/address/0x2420bf707c22bfbe7f962c13c24fa70ab0ae36f1
 - Confidentiality design: https://github.com/CyberSecureAID/decfreedom-confidential-signals/blob/main/CONFIDENTIALITY.md
 - Security review: https://github.com/CyberSecureAID/decfreedom-confidential-signals/blob/main/SECURITY.md
 - Demo video (3 min): [pending]

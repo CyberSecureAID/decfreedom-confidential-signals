@@ -27,6 +27,16 @@ fixed in code (with the test that proves it) or accepted with a stated reason.
 
 ## Findings
 
+### F-10 · Filled signal expiring between its levels was reported *Not filled* — **fixed (v3)**
+Found with real settlements on Dec 28: `seal` defaulted the outcome to `NotFilled` whenever neither `hitTarget` nor
+`hitStop` was set, even when `filled` was true. A trade that was entered and expired open is not "not filled"; the
+track record under-reported both wins and losses and an analyst could hide bad open trades by choosing short windows.
+**Fix:** the outcome now closes such a signal at the last settlement price on ciphertexts:
+`select(filled, select(inProfit, Win, Loss), NotFilled)` with `inProfit = isLong ? last > entry : last < entry`,
+then stop and target overrides as before. Expiring exactly at the entry is a Loss (no free wins). Three tests cover it.
+Required a redeploy (contract is not upgradeable by design); v2 history stays on-chain and verified.
+
+
 ### F-1 · Owner could swap the oracle under an open signal — **fixed**
 `poke`/`seal` read `feeds[pair]` at call time, so a (compromised) owner could point a pair at a rogue feed and steer
 outcomes of signals already published. **Fix:** the feed address is snapshotted into the `Signal` at publish time and

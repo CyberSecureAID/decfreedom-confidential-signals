@@ -54,8 +54,8 @@ contract ConfidentialSignals is ZamaMultiChainConfig, Ownable2Step, ReentrancyGu
 
     enum Result {
         Pending,
-        Win, // target reached before stop
-        Loss, // stop reached before target
+        Win, // target reached before stop, or expired filled on the profitable side of the entry
+        Loss, // stop reached before target, or expired filled on the losing side of the entry
         NotFilled, // price never touched entry before expiry
         Invalid // analyst published inconsistent levels (e.g. stop above entry on a long)
     }
@@ -371,9 +371,16 @@ contract ConfidentialSignals is ZamaMultiChainConfig, Ownable2Step, ReentrancyGu
             _advance(s, lo, hi);
         }
 
-        // outcome: invalid > win > loss > notFilled
-        euint8 o = FHE.select(s.hitTarget, FHE.asEuint8(uint8(Result.Win)), FHE.asEuint8(uint8(Result.NotFilled)));
-        o = FHE.select(s.hitStop, FHE.asEuint8(uint8(Result.Loss)), o);
+        // outcome, highest priority last: invalid > stop (loss) > target (win) > expired open (mark to market) > not filled.
+        // A filled signal that expires between its levels is closed at the last price: Win if it is on the
+        // profitable side of the entry, Loss otherwise. All of it computed on ciphertexts.
+        euint64 last = FHE.asEuint64(s.lastPrice);
+        ebool inProfit = s.isLong ? FHE.gt(last, s.entry) : FHE.lt(last, s.entry);
+        euint8 win = FHE.asEuint8(uint8(Result.Win));
+        euint8 loss = FHE.asEuint8(uint8(Result.Loss));
+        euint8 o = FHE.select(s.filled, FHE.select(inProfit, win, loss), FHE.asEuint8(uint8(Result.NotFilled)));
+        o = FHE.select(s.hitTarget, win, o);
+        o = FHE.select(s.hitStop, loss, o);
         o = FHE.select(s.valid, o, FHE.asEuint8(uint8(Result.Invalid)));
         FHE.allowThis(o);
         FHE.makePubliclyDecryptable(o);

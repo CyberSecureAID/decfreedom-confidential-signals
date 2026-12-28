@@ -203,6 +203,33 @@ void describe('ConfidentialSignals', async function () {
     assert.equal(await sealAndFinalize(id), Result.NotFilled);
   });
 
+  void it('filled signal that expires between its levels closes at the last price: Win when in profit', async function () {
+    await setPrice(100);
+    const id = await publish(true, 100, 95, 110); // long, filled at publish
+    await setPrice(103); // between entry and target
+    await pokeBy(id);
+    await networkHelpers.time.increase(Number(DAY) + 1);
+    assert.equal(await sealAndFinalize(id), Result.Win);
+  });
+
+  void it('filled signal that expires between its levels closes at the last price: Loss when under water', async function () {
+    await setPrice(100);
+    const id = await publish(false, 100, 105, 90); // short, filled at publish
+    await setPrice(102); // against the short, stop not touched
+    await pokeBy(id);
+    await networkHelpers.time.increase(Number(DAY) + 1);
+    assert.equal(await sealAndFinalize(id), Result.Loss);
+  });
+
+  void it('expiring exactly at the entry price is a Loss (no free wins)', async function () {
+    await setPrice(100);
+    const id = await publish(true, 100, 95, 110);
+    await setPrice(100); // a poke at the entry fills it; price never moves
+    await pokeBy(id);
+    await networkHelpers.time.increase(Number(DAY) + 1);
+    assert.equal(await sealAndFinalize(id), Result.Loss);
+  });
+
   void it('stop and target in the same range => Loss (conservative)', async function () {
     await setPrice(100); // starts at entry => filled on first poke
     const id = await publish(true, 100, 95, 110);
