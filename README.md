@@ -9,6 +9,10 @@
 >
 > Status: deployed on BSC testnet and exercised end to end with the real Zama relayer and KMS (encrypt → publish → user-decrypt → poke → seal → KMS public decryption → on-chain proof verification). 20/20 tests, Slither clean, CI on every push, permissionless keeper running every 10 minutes. Demo video and X thread pending. Built by [DecFreedom](https://decfreedom.com) with AI assistance (Claude); product direction, review and operation by the DecFreedom team.
 
+![Confidential Signals: encrypted levels, denied decryption, daily score with real settlements, verified outcomes](docs/demo.gif)
+
+*Live app on BSC testnet: the latest signal's real ciphertext handles, a denied decryption attempt, the score built from KMS-verified settlements (the first real settlements of v3), and the Verify tab linking each outcome to its finalize transaction.*
+
 ## Judge's path (3 minutes)
 
 1. Open the **[live demo](https://cybersecureaid.github.io/decfreedom-confidential-signals/)** → *Track record*. Every signal shows its three levels as encrypted dots; nobody without a paid subscription can read them, including us.
