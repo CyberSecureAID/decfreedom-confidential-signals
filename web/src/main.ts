@@ -410,7 +410,7 @@ async function reveal(sig: Signal) {
     const v = await publicClient.readContract({ ...C, functionName: 'viewOf', args: [sig.id, S.account!] });
     handles = [v.entry, v.stop, v.target];
   }
-  toast('Sign the decryption permit in MetaMask (once per session)…');
+  toast(t('MetaMask will ask for one signature: a Zama decryption permit for this browser only. No gas, no funds move. Once per session.'));
   const [entry, stop, target] = (await (await fhe()).userDecrypt(publicClient, wc, S.account!, SIGNALS, handles)) as bigint[];
   if (entry === 0n) { S.subs[sig.analyst.toLowerCase()] = { ...S.subs[sig.analyst.toLowerCase()], paid: false }; throw new Error(t('Not paid: the wallet had no cUSDt at payment time. Get cUSDt and press Renew in Follow.')); }
   S.clear[sig.id.toString()] = { entry, stop, target };
@@ -1008,8 +1008,8 @@ function verifyView() {
         ${row(t('Payment token (ERC-7984)'), TOKEN, `<a href="https://repo.sourcify.dev/97/${TOKEN}" target="_blank" rel="noopener">Sourcify</a>`)}
         ${Object.entries(CFG.pairs).filter(([p]) => !HIDDEN_PAIRS.has(p) && p !== 'DEMO/USD').map(([p, a]) => row(`Feed ${p}`, a, p.endsWith('/USD') ? 'Chainlink' : t('Spot mirror (keeper, 10 min)'))).join('')}
       </tbody></table>
-      <h3 class="h">${t('Mainnet dry run')}</h3>
-      <table class="vt"><tbody><tr><td>${t('Same bytecode on BNB Smart Chain mainnet')}</td><td class="mono"><a href="https://bscscan.com/address/0xf27ddc3676421ddc776212a9b2182bd2c511a2d9#code" target="_blank" rel="noopener">0xf27ddc3676421ddc776212a9b2182bd2c511a2d9</a></td><td>${t('verified · publishing paused')}</td></tr></tbody></table>
+      <h3 class="h">${t('Mainnet pre-deployment')}</h3>
+      <table class="vt"><tbody><tr><td>${t('Same bytecode on BNB Smart Chain mainnet')}</td><td class="mono"><a href="https://bscscan.com/address/0xf27ddc3676421ddc776212a9b2182bd2c511a2d9#code" target="_blank" rel="noopener">0xf27ddc3676421ddc776212a9b2182bd2c511a2d9</a></td><td>${t('verified · paused until Zama activates BNB mainnet (announced Q1 2027)')}</td></tr></tbody></table>
       <h3 class="h">${t('Event indexer')}</h3>
       <table class="vt"><tbody><tr><td>Goldsky subgraph</td><td class="mono"><a href="${GOLDSKY_URL}" target="_blank" rel="noopener">confidential-signals-chapel/1.0.0</a></td><td>${S.indexer === 'goldsky' ? t('in use') : S.indexer === 'rpc' ? t('unreachable, RPC logs in use') : '…'}</td></tr></tbody></table>
       <h3 class="h">${t('Zama host contracts on BSC testnet')}</h3>

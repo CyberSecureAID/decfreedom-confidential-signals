@@ -40,7 +40,7 @@ const ES: Record<string, string> = {
   'Another pair? Any Chainlink feed can be registered by the contract owner; on mainnet that is every major market.': '¿Otro par? El dueño del contrato puede registrar cualquier feed de Chainlink; en mainnet eso cubre todos los mercados principales.',
   'Switch between price and percent': 'Cambiar entre precio y porcentaje',
   'Entry, stop and target are encrypted; only subscribers and the analyst can draw them.': 'Entrada, stop y objetivo están cifrados; solo los suscriptores y el analista pueden dibujarlos.',
-  'Mainnet dry run': 'Ensayo en mainnet', 'Same bytecode on BNB Smart Chain mainnet': 'Mismo bytecode en BNB Smart Chain mainnet', 'verified · publishing paused': 'verificado · publicación en pausa',
+  'Mainnet pre-deployment': 'Predespliegue en mainnet', 'verified · paused until Zama activates BNB mainnet (announced Q1 2027)': 'verificado · en pausa hasta que Zama active BNB mainnet (anunciado para el primer trimestre de 2027)', 'MetaMask will ask for one signature: a Zama decryption permit for this browser only. No gas, no funds move. Once per session.': 'MetaMask pedirá una firma: un permiso de descifrado de Zama solo para este navegador. Sin gas, sin mover fondos. Una vez por sesión.', 'Same bytecode on BNB Smart Chain mainnet': 'Mismo bytecode en BNB Smart Chain mainnet', 'verified · publishing paused': 'verificado · publicación en pausa',
   'Event indexer': 'Indexador de eventos', 'in use': 'en uso', 'unreachable, RPC logs in use': 'no disponible, se usan los logs del RPC',
   'Use as entry': 'Usar como entrada',
   'signals': 'señales',

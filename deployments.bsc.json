@@ -12,6 +12,6 @@
     "ETH/USD": "0x9ef1B8c0E4F7dc8bF5719Ea496883DC6401d5b2e"
   },
   "deployedAt": "2026-12-28T06:55:00Z",
-  "status": "readiness proof: same bytecode as testnet v3, publishing paused, ownership offered to 0x3E8186Af31B266bc29080f75A0e602cBD481A294 (acceptOwnership pending). Not operated: mainnet encryption/decryption requires a Zama mainnet relayer key and protocol fees in ZAMA. Payment token is the test token as placeholder.",
+  "status": "pre-deployment ahead of Zama's BNB mainnet (announced Q1 2027): same bytecode as testnet v3, publishing paused, ownership offered to 0x3E8186Af31B266bc29080f75A0e602cBD481A294 (acceptOwnership pending). Zama host contracts have no code yet at the mainnet addresses carried by ZamaMultiChainConfig, so no FHE call can run there until Zama activates mainnet. Operating it will also require a Zama mainnet relayer key and protocol fees in ZAMA. Payment token is the test token as placeholder.",
   "totalDeployCostBNB": 0.00048
 }
