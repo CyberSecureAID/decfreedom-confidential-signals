@@ -963,6 +963,6 @@ function bind() {
 document.documentElement.lang = lang;
 onChartData(() => { if (!S.busy && !tourActive() && !document.activeElement?.matches('input')) render(); });
 render();
-void detectWallet().then(refresh).catch(fail);
+void detectWallet().then(refresh).catch((e) => { if (PREVIEW) { applyPreview(); S.loaded = true; render(); } else fail(e); });
 document.addEventListener('cs-lang', () => render());
 window.setInterval(() => { if (!S.busy && !tourActive() && !document.activeElement?.matches('input')) render(); }, 30000);
