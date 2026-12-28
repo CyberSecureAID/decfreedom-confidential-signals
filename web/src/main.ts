@@ -83,7 +83,9 @@ const S = {
   busy: '' as string,
   toast: undefined as { m: string; k: 'ok' | 'err' | 'info' } | undefined,
   log: [] as { t: string; m: string; k?: 'ok' | 'err' }[],
-  form: { pair: Object.keys(CFG.pairs).includes('BNB/USD') ? 'BNB/USD' : 'DEMO/USD', isLong: true, entry: '', stop: '', target: '', hours: '24' },
+  form: { pair: Object.keys(CFG.pairs).includes('BNB/USD') ? 'BNB/USD' : 'DEMO/USD', isLong: true, entry: '', stop: '', target: '', hours: '24', stopPct: false, targetPct: false },
+  ddOpen: false,
+  keepScroll: 0,
   feedPrice: {} as Record<string, number>,
   reg: { name: '', fee: '10' },
   demoPrice: '',
@@ -306,11 +308,23 @@ async function register() {
   await refresh();
 }
 
+// Resolves stop/target to a price: absolute, or a percent away from the entry on the correct side.
+function resolved(f: typeof S.form, k: 'stop' | 'target'): number | undefined {
+  const entry = parseFloat(f.entry), v = parseFloat(f[k]);
+  if (!(v > 0)) return undefined;
+  const pct = k === 'stop' ? f.stopPct : f.targetPct;
+  if (!pct) return v;
+  if (!(entry > 0)) return undefined;
+  const away = (k === 'stop') === f.isLong ? -1 : 1; // long: stop below, target above; short: reversed
+  return entry * (1 + (away * v) / 100);
+}
+
 async function publish() {
   const wc = w();
   const f = S.form;
   const toP = (v: string) => BigInt(Math.round(parseFloat(v) * 1e8));
-  const [entry, stop, target] = [toP(f.entry), toP(f.stop), toP(f.target)];
+  const sp = resolved(f, 'stop'), tp = resolved(f, 'target');
+  const [entry, stop, target] = [toP(f.entry), sp ? toP(String(sp)) : 0n, tp ? toP(String(tp)) : 0n];
   if (![entry, stop, target].every((x) => x > 0n)) throw new Error('Enter entry, stop and target');
   const okOrder = f.isLong ? stop < entry && entry < target : target < entry && entry < stop;
   if (!okOrder) throw new Error(f.isLong ? 'Long: stop < entry < target' : 'Short: target < entry < stop');
@@ -390,6 +404,7 @@ async function setDemoPrice() {
 function render() {
   const app = $('#app');
   const m = me();
+  S.keepScroll = document.querySelector<HTMLElement>('.day-modal')?.scrollTop ?? 0;
   app.innerHTML = `
     ${topBar()}
     ${hero()}
@@ -593,6 +608,21 @@ function enterOnce() {
   });
 }
 
+// ---- custom pair selector (styled, with logos and feed source)
+function pairDropdown(cur: string) {
+  const groups: [string, string[]][] = [
+    ['Chainlink', visiblePairs().filter((p) => p.endsWith('/USD') && p !== 'DEMO/USD')],
+    [t('Market'), visiblePairs().filter((p) => p.endsWith('/USDT'))],
+  ];
+  if (same(S.feedOwner, S.account)) groups.push(['Demo', ['DEMO/USD']]);
+  const item = (p: string) => `<button type="button" class="dd-it ${p === cur ? 'on' : ''}" data-pair="${p}">${coinLogo(p)}<b>${esc(p)}</b><span class="mono muted">${S.feedPrice[p] !== undefined ? fmtP(S.feedPrice[p]) : ''}</span></button>`;
+  return `<div class="dd ${S.ddOpen ? 'open' : ''}" data-dd>
+    <button type="button" class="dd-btn" data-dd-toggle aria-haspopup="listbox" aria-expanded="${S.ddOpen}">${coinLogo(cur)}<b>${esc(cur)}</b><svg class="dd-caret" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    ${S.ddOpen ? `<div class="dd-menu" role="listbox">${groups.filter((g) => g[1].length).map(([g, ps]) => `<div class="dd-g">${g}</div>${ps.map(item).join('')}`).join('')}
+      <div class="dd-note">${t('Another pair? Any Chainlink feed can be registered by the contract owner; on mainnet that is every major market.')}</div></div>` : ''}
+  </div>`;
+}
+
 // ---- signal card
 function levelsBlock(s: Signal) {
   const c = S.clear[s.id.toString()];
@@ -761,8 +791,9 @@ function tradeMini(s: Signal) {
   const lv = c ? { entry: Number(c.entry) / 1e8, stop: Number(c.stop) / 1e8, target: Number(c.target) / 1e8 } : undefined;
   const chart = candles.length >= 2 ? chartSVG('day-' + s.id.toString(), candles, lv, s.isLong, s.publishedAt, s.expiresAt, Number(s.lastPrice) / 1e8, '') : `<div class="empty small">${t('No price history for this window.')}</div>`;
   return `<div class="tm ${s.result === 1 ? 'w' : 'l'}"><div class="tm-top"><div class="pair">${coinLogo(pair)}<b>${esc(pair)}</b><span class="${s.isLong ? 'up' : 'down'}">${s.isLong ? t('LONG') : t('SHORT')}</span><span class="muted mono">#${s.id}</span></div><span class="tag ${s.result === 1 ? 'win' : 'loss'}">${t(RESULT[s.result])}</span></div>
-    <div class="tm-when muted">${when(s.publishedAt)} → ${when(s.expiresAt)}${lv ? '' : ` · ${t('levels encrypted')}`}</div>
-    <div class="chart">${chart}</div></div>`;
+    <div class="tm-when muted">${when(s.publishedAt)} → ${when(s.expiresAt)}</div>
+    <div class="chart">${chart}</div>
+    ${lv ? `<div class="tm-lv"><span>E <b>${fmtP(lv.entry)}</b></span><span class="down">S <b>${fmtP(lv.stop)}</b></span><span class="up">T <b>${fmtP(lv.target)}</b></span></div>` : `<div class="tm-lv enc"><span>${t('Entry, stop and target are encrypted; only subscribers and the analyst can draw them.')}</span>${decryptBtn(s)}</div>`}</div>`;
 }
 function dayModalView() {
   const [an, key] = (S.dayModal ?? '').split('|');
@@ -812,18 +843,15 @@ function analystView(m: Analyst | undefined) {
       <p class="sub">${t('Prices in USD. The levels are encrypted in your browser before they leave it; the contract checks their consistency on ciphertexts and stores only handles.')}</p>
       <details class="what"><summary>${t('What is a signal?')}</summary><p>${t('A signal is a trade idea with three prices: where to <b>enter</b>, where to cut the loss (<b>stop</b>) and where to take profit (<b>target</b>). Example: BNB long, enter at 850, stop 820, target 900. If the price reaches 900 before 820, the signal wins.')}</p></details>
       <div class="fields">
-        <div class="field"><label>${t('Pair')}</label><select data-form="pair">
-          <optgroup label="Chainlink">${visiblePairs().filter((p) => p.endsWith('/USD') && p !== 'DEMO/USD').map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</optgroup>
-          <optgroup label="${t('Market')}">${visiblePairs().filter((p) => p.endsWith('/USDT')).map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</optgroup>
-          ${same(S.feedOwner, S.account) ? `<optgroup label="Demo"><option ${f.pair === 'DEMO/USD' ? 'selected' : ''}>DEMO/USD</option></optgroup>` : ''}</select></div>
+        <div class="field"><label>${t('Pair')}</label>${pairDropdown(f.pair)}</div>
         <div class="field"><label>${t('Direction')}</label><div class="seg"><button data-dir="1" class="long ${f.isLong ? 'on' : ''}">${t('LONG')}</button><button data-dir="0" class="short ${!f.isLong ? 'on' : ''}">${t('SHORT')}</button></div></div>
         <div class="field"><label>${t('Expires in (hours)')}</label><input data-form="hours" value="${esc(f.hours)}" inputmode="decimal"></div>
       </div>
       <div class="feedline"><span class="muted">${t('Settlement price')}</span><b class="mono">${S.feedPrice[f.pair] !== undefined ? fmtP(S.feedPrice[f.pair]) : '…'}</b><span class="muted">· ${t(sourceOf(f.pair))}</span>${S.feedPrice[f.pair] !== undefined ? `<button class="linkbtn" data-use-feed>${t('Use as entry')}</button>` : ''}</div>
       <div class="fields">
         <div class="field"><label>${t('Entry')}</label><input data-form="entry" value="${esc(f.entry)}" placeholder="${t('e.g. 612.50')}" inputmode="decimal"></div>
-        <div class="field"><label>${t('Stop')}</label><input data-form="stop" value="${esc(f.stop)}" placeholder="${f.isLong ? t('below entry') : t('above entry')}" inputmode="decimal"></div>
-        <div class="field"><label>${t('Target')}</label><input data-form="target" value="${esc(f.target)}" placeholder="${f.isLong ? t('above entry') : t('below entry')}" inputmode="decimal"></div>
+        <div class="field"><label>${t('Stop')}</label><div class="unit"><input data-form="stop" value="${esc(f.stop)}" placeholder="${f.stopPct ? (f.isLong ? '0.6' : '0.6') : (f.isLong ? t('below entry') : t('above entry'))}" inputmode="decimal"><button type="button" class="ut ${f.stopPct ? 'pct' : ''}" data-unit="stopPct" title="${t('Switch between price and percent')}">${f.stopPct ? '%' : '$'}</button></div>${f.stopPct && resolved(f, 'stop') ? `<small class="hint">= $${resolved(f, 'stop')!.toLocaleString('en-US', { maximumFractionDigits: 4 })}</small>` : ''}</div>
+        <div class="field"><label>${t('Target')}</label><div class="unit"><input data-form="target" value="${esc(f.target)}" placeholder="${f.targetPct ? '1.2' : (f.isLong ? t('above entry') : t('below entry'))}" inputmode="decimal"><button type="button" class="ut ${f.targetPct ? 'pct' : ''}" data-unit="targetPct" title="${t('Switch between price and percent')}">${f.targetPct ? '%' : '$'}</button></div>${f.targetPct && resolved(f, 'target') ? `<small class="hint">= $${resolved(f, 'target')!.toLocaleString('en-US', { maximumFractionDigits: 4 })}</small>` : ''}</div>
       </div>
       <button class="btn solid" data-act="publish" ${S.busy || !m ? 'disabled' : ''}>${t('Encrypt & publish')}</button>
       ${!m ? `<p class="note">${t('Register first (left).')}</p>` : `<p class="note">${t('Encryption happens locally with no prompt; MetaMask asks once to send the transaction.')}</p>`}
@@ -945,6 +973,7 @@ function bind() {
   if (tut) tut.onclick = () => { S.welcome = false; localStorage.setItem('cs-welcome', '1'); render(); startTour((tab) => { if (S.tab !== tab) { S.tab = tab; location.hash = tab; render(); } }, () => render()); };
   document.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => (b.onclick = () => { setLang(b.dataset.lang as 'en' | 'es'); render(); }));
   bindCharts();
+  if (S.keepScroll) { const dm = document.querySelector<HTMLElement>('.day-modal'); if (dm) dm.scrollTop = S.keepScroll; }
   if (S.loaded && !S.entered) { S.entered = true; enterOnce(); }
   mountCipher();
   bindScore();
@@ -952,6 +981,9 @@ function bind() {
   const help = document.querySelector<HTMLElement>('[data-help]');
   if (help) help.onclick = () => { S.welcome = true; render(); };
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => { S.openAnalyst = same(S.openAnalyst, b.dataset.open) ? undefined : (b.dataset.open as Address); render(); }));
+  const ddt = document.querySelector<HTMLElement>('[data-dd-toggle]'); if (ddt) ddt.onclick = (e) => { e.stopPropagation(); S.ddOpen = !S.ddOpen; render(); };
+  document.querySelectorAll<HTMLElement>('[data-pair]').forEach((b) => (b.onclick = () => { S.form.pair = b.dataset.pair!; S.ddOpen = false; render(); }));
+  document.querySelectorAll<HTMLElement>('[data-unit]').forEach((b) => (b.onclick = () => { const k = b.dataset.unit as 'stopPct' | 'targetPct'; S.form[k] = !S.form[k]; render(); }));
   const uf = document.querySelector<HTMLElement>('[data-use-feed]'); if (uf) uf.onclick = () => { const v = S.feedPrice[S.form.pair]; if (v !== undefined) { S.form.entry = String(Number(v.toFixed(8))); render(); } };
   document.querySelectorAll<HTMLInputElement>('[data-form]').forEach((i) => (i.oninput = () => { (S.form as Record<string, unknown>)[i.dataset.form!] = i.value; if (i.tagName === 'SELECT') render(); }));
   document.querySelectorAll<HTMLInputElement>('[data-reg]').forEach((i) => (i.oninput = () => { (S.reg as Record<string, string>)[i.dataset.reg!] = i.value; }));
@@ -979,8 +1011,10 @@ function bind() {
 }
 
 document.documentElement.lang = lang;
-onChartData(() => { if (!S.busy && !tourActive() && !document.activeElement?.matches('input')) render(); });
+document.addEventListener('click', (e) => { if (S.ddOpen && !(e.target as HTMLElement).closest('[data-dd]')) { S.ddOpen = false; render(); } });
+const modalOpen = () => !!(S.dayModal || S.walletHelp || S.welcome || S.ddOpen);
+onChartData(() => { if (!S.busy && !tourActive() && !modalOpen() && !document.activeElement?.matches('input')) render(); });
 render();
 void detectWallet().then(refresh).catch((e) => { if (PREVIEW) { applyPreview(); S.loaded = true; render(); } else fail(e); });
 document.addEventListener('cs-lang', () => render());
-window.setInterval(() => { if (!S.busy && !tourActive() && !document.activeElement?.matches('input')) render(); }, 30000);
+window.setInterval(() => { if (!S.busy && !tourActive() && !modalOpen() && !document.activeElement?.matches('input')) render(); }, 30000);
