@@ -801,11 +801,11 @@ function analystView(m: Analyst | undefined) {
         <div class="field"><label>${t('Pair')}</label><select data-form="pair">
           <optgroup label="Chainlink">${visiblePairs().filter((p) => p.endsWith('/USD') && p !== 'DEMO/USD').map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</optgroup>
           <optgroup label="${t('Market')}">${visiblePairs().filter((p) => p.endsWith('/USDT')).map((p) => `<option ${p === f.pair ? 'selected' : ''}>${p}</option>`).join('')}</optgroup>
-          ${same(S.feedOwner, S.account) ? `<optgroup label="Demo"><option ${f.pair === 'DEMO/USD' ? 'selected' : ''}>DEMO/USD</option></optgroup>` : ''}</select>
-          <small class="hint">${t('Settlement price')}: <b class="mono">${S.feedPrice[f.pair] !== undefined ? fmtP(S.feedPrice[f.pair]) : '…'}</b> · ${t(sourceOf(f.pair))}</small></div>
+          ${same(S.feedOwner, S.account) ? `<optgroup label="Demo"><option ${f.pair === 'DEMO/USD' ? 'selected' : ''}>DEMO/USD</option></optgroup>` : ''}</select></div>
         <div class="field"><label>${t('Direction')}</label><div class="seg"><button data-dir="1" class="long ${f.isLong ? 'on' : ''}">${t('LONG')}</button><button data-dir="0" class="short ${!f.isLong ? 'on' : ''}">${t('SHORT')}</button></div></div>
         <div class="field"><label>${t('Expires in (hours)')}</label><input data-form="hours" value="${esc(f.hours)}" inputmode="decimal"></div>
       </div>
+      <div class="feedline"><span class="muted">${t('Settlement price')}</span><b class="mono">${S.feedPrice[f.pair] !== undefined ? fmtP(S.feedPrice[f.pair]) : '…'}</b><span class="muted">· ${t(sourceOf(f.pair))}</span>${S.feedPrice[f.pair] !== undefined ? `<button class="linkbtn" data-use-feed>${t('Use as entry')}</button>` : ''}</div>
       <div class="fields">
         <div class="field"><label>${t('Entry')}</label><input data-form="entry" value="${esc(f.entry)}" placeholder="${t('e.g. 612.50')}" inputmode="decimal"></div>
         <div class="field"><label>${t('Stop')}</label><input data-form="stop" value="${esc(f.stop)}" placeholder="${f.isLong ? t('below entry') : t('above entry')}" inputmode="decimal"></div>
@@ -934,6 +934,7 @@ function bind() {
   const help = document.querySelector<HTMLElement>('[data-help]');
   if (help) help.onclick = () => { S.welcome = true; render(); };
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => { S.openAnalyst = same(S.openAnalyst, b.dataset.open) ? undefined : (b.dataset.open as Address); render(); }));
+  const uf = document.querySelector<HTMLElement>('[data-use-feed]'); if (uf) uf.onclick = () => { const v = S.feedPrice[S.form.pair]; if (v !== undefined) { S.form.entry = String(Number(v.toFixed(8))); render(); } };
   document.querySelectorAll<HTMLInputElement>('[data-form]').forEach((i) => (i.oninput = () => { (S.form as Record<string, unknown>)[i.dataset.form!] = i.value; if (i.tagName === 'SELECT') render(); }));
   document.querySelectorAll<HTMLInputElement>('[data-reg]').forEach((i) => (i.oninput = () => { (S.reg as Record<string, string>)[i.dataset.reg!] = i.value; }));
   document.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach((b) => (b.onclick = () => { S.form.isLong = b.dataset.dir === '1'; render(); }));
