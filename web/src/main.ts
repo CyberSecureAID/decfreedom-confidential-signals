@@ -88,6 +88,7 @@ const S = {
   ddOpen: false,
   keepScroll: 0,
   needFaucet: false,
+  faucetClaimed: undefined as boolean | undefined,
   acctMenu: false,
   feedPrice: {} as Record<string, number>,
   reg: { name: '', fee: '10' },
@@ -214,6 +215,7 @@ async function refresh() {
   if (S.account && S.analysts.length) {
     const subs = (await publicClient.multicall({ contracts: S.analysts.map((a) => ({ ...C, functionName: 'subscriptionOf', args: [S.account!, a.address] })), allowFailure: false })) as unknown as [number, Hex][];
     S.analysts.forEach((a, i) => { S.subs[a.address.toLowerCase()] = { until: Number(subs[i][0]), paid: S.subs[a.address.toLowerCase()]?.paid }; });
+    try { S.faucetClaimed = ((await publicClient.readContract({ address: TOKEN, abi: tokenAbi, functionName: 'lastFaucet', args: [S.account] })) as bigint) > 0n; } catch { S.faucetClaimed = undefined; }
   }
   if (S.account) S.balance = await publicClient.getBalance({ address: S.account }).catch(() => undefined);
   try {
@@ -350,13 +352,15 @@ async function faucet() {
 }
 
 const ZERO32 = '0x' + '0'.repeat(64);
+// The test token's balance is encrypted, so the cheap and reliable check is whether this wallet ever claimed the
+// faucet (a balance handle also exists after a failed 0-amount payment, so it proves nothing).
 async function hasTokens(): Promise<boolean> {
-  const h = (await publicClient.readContract({ address: TOKEN, abi: tokenAbi, functionName: 'confidentialBalanceOf', args: [S.account!] })) as Hex;
-  return h !== ZERO32;
+  const last = (await publicClient.readContract({ address: TOKEN, abi: tokenAbi, functionName: 'lastFaucet', args: [S.account!] })) as bigint;
+  return last > 0n;
 }
 async function subscribe(analyst: Address) {
   const wc = w();
-  if (!(await hasTokens())) { toast(t('Get cUSDt from the faucet first; a payment without balance is recorded as not paid.'), 'err'); S.needFaucet = true; render(); return; }
+  if (!(await hasTokens())) { S.needFaucet = true; render(); throw new Error(t('This wallet has never claimed cUSDt. Press Faucet · 1,000 cUSDt (top right) first, wait for the confirmation, then Renew.')); }
   const until = Math.floor(Date.now() / 1000) + 3600;
   const h1 = await wc.writeContract({ address: TOKEN, abi: tokenAbi, functionName: 'setOperator', args: [SIGNALS, until], account: S.account!, chain: bscTestnet });
   await tx(h1, 'Allow payment (1 h)');
@@ -932,7 +936,7 @@ function followerView() {
       ${featActive ? (subOf(feat.address)?.paid === false ? `<span class="fh-state down">${t('Not paid: no cUSDt at payment time. Get cUSDt and press Renew.')}</span>` : `<span class="fh-state up">${t('Subscribed')} · ${left(subOf(feat.address)!.until)}${subOf(feat.address)?.paid ? ` · ${t('paid')}` : ''}</span>${subOf(feat.address)?.paid === undefined ? `<button class="linkbtn" data-check="${feat.address}">${t('Check payment')}</button>` : ''}`) : `<span class="fh-state muted">${t('Not subscribed')}</span>`}
     </div>
     <div class="fh-right">
-      <button class="btn ghost sm fh-faucet" data-act="faucet" ${S.busy || !S.account ? 'disabled' : ''}>${t('Faucet · 1,000 cUSDt')}</button>
+      <button class="btn ${S.account && S.faucetClaimed === false ? 'solid' : 'ghost'} sm fh-faucet" data-act="faucet" ${S.busy || !S.account ? 'disabled' : ''}>${S.faucetClaimed ? t('Faucet · claimed') : t('Faucet · 1,000 cUSDt')}</button>
       <div class="eyebrow">${t('Follow an analyst')}</div>
       <h2>${t('Pay in confidential cUSDt. Decrypt only what you paid for.')}</h2>
       <ol class="flow">
