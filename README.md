@@ -60,7 +60,9 @@ Previous deployments: `0x0820…79ad` (v2) was retired on Dec 28 after live sett
 
 **Settlement rule.** *Win* = target touched before stop, or expired filled on the profitable side of the entry. *Loss* = stop touched (stop and target in the same price range count as a loss), or expired filled on the losing side of, or exactly at, the entry. *Not filled* = the price never touched the entry. *Invalid* = inconsistent levels. All of it is computed on ciphertexts; the public sees only the result.
 
-Full lifecycle recorded on testnet by `scripts/smoke.mjs` (signal #2, about one minute end to end):
+First real settlements on v3 (Dec 28, 2026), all sealed and finalized by the permissionless keeper with the KMS proof: #0 BNB/USD long **Loss**, #1 BTC/USD short **Win**, #2 ETH/USD long **Loss**, #3 SOL/USDT short **Win**. The finalize transactions are listed in the app's *Verify* tab and indexed by the Goldsky subgraph.
+
+Full lifecycle recorded on testnet by `scripts/smoke.mjs` on the v1 deployment (signal #2, about one minute end to end; identical flow on v3):
 
 ```
 publishSignal  0x9409e073c41b0e09d8f08a564efcc38d2d12e8bf01501e27a3203c4e7eafe33e  (3 encrypted inputs, 963k gas)
