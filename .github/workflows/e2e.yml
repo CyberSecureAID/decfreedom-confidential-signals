@@ -12,9 +12,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci --force
-      - run: npm run build
+      - run: npx hardhat build && node scripts/export-abi.mjs
+      - run: npm ci --force && npm run build
         working-directory: web
-      - run: npm i -D @playwright/test@1.49.1 && npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium
         working-directory: web
       - run: npx playwright test
         working-directory: web
