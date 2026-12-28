@@ -1,0 +1,43 @@
+# Verifica en BscScan (Etherscan API v2) un contrato ya desplegado a partir de un fichero fuente plano público.
+# Uso puntual para contratos del ecosistema DecFreedom; no forma parte del proyecto del hackathon.
+name: verify-external
+on:
+  workflow_dispatch:
+    inputs:
+      chainid:        { description: 'chain id (56 mainnet, 97 testnet)', default: '56' }
+      address:        { description: 'dirección del contrato', required: true }
+      contract_name:  { description: 'nombre del contrato en el fichero', required: true }
+      source_url:     { description: 'URL raw del .sol plano', required: true }
+      ctor_args:      { description: 'argumentos del constructor ABI-encoded, hex sin 0x (vacío si no hay)', default: '' }
+      compiler:       { description: 'versión solc', default: 'v0.8.24+commit.e11b9ed9' }
+      runs:           { description: 'optimizer runs', default: '1' }
+      evm:            { description: 'evmVersion', default: 'shanghai' }
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar fuente y construir standard-json
+        run: |
+          curl -fsSL "${{ inputs.source_url }}" -o src.sol
+          node -e '
+            const fs=require("fs");
+            const input={language:"Solidity",sources:{"src.sol":{content:fs.readFileSync("src.sol","utf8")}},settings:{optimizer:{enabled:true,runs:${{ inputs.runs }}},evmVersion:"${{ inputs.evm }}",metadata:{bytecodeHash:"none"},outputSelection:{"*":{"*":["abi","evm.bytecode.object"]}}}};
+            fs.writeFileSync("input.json",JSON.stringify(input));'
+      - name: Enviar a Etherscan v2
+        env: { KEY: '${{ secrets.ETHERSCAN_API_KEY }}' }
+        run: |
+          GUID=$(curl -fsS "https://api.etherscan.io/v2/api?chainid=${{ inputs.chainid }}" \
+            --data-urlencode "apikey=$KEY" --data-urlencode "module=contract" --data-urlencode "action=verifysourcecode" \
+            --data-urlencode "contractaddress=${{ inputs.address }}" --data-urlencode "codeformat=solidity-standard-json-input" \
+            --data-urlencode "contractname=src.sol:${{ inputs.contract_name }}" --data-urlencode "compilerversion=${{ inputs.compiler }}" \
+            --data-urlencode "constructorArguements=${{ inputs.ctor_args }}" --data-urlencode "sourceCode@input.json" | tee resp.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);console.error(j);if(j.status!=="1"){process.exit(1)}console.log(j.result)})')
+          echo "GUID=$GUID" >> $GITHUB_ENV
+      - name: Esperar resultado
+        env: { KEY: '${{ secrets.ETHERSCAN_API_KEY }}' }
+        run: |
+          for i in $(seq 1 20); do sleep 10
+            R=$(curl -fsS "https://api.etherscan.io/v2/api?chainid=${{ inputs.chainid }}&module=contract&action=checkverifystatus&guid=$GUID&apikey=$KEY")
+            echo "$R"; echo "$R" | grep -q "Pass - Verified" && exit 0
+            echo "$R" | grep -qi "already verified" && exit 0
+            echo "$R" | grep -q "Pending" || { echo "$R" | grep -q '"status":"0"' && exit 1; }
+          done; exit 1
