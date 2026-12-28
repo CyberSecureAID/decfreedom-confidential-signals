@@ -11,7 +11,6 @@ const ES: Record<string, string> = {
   'Connect wallet': 'Conectar wallet',
   'Install MetaMask': 'Instalar MetaMask',
   'Price': 'Precio',
-  'Live · waiting for the first settlement': 'En vivo · esperando la primera liquidación', 'No open signals.': 'No hay señales abiertas.', 'more open signals': 'señales abiertas más',
   'signals': 'señales',
   'Pay in confidential cUSDt. Decrypt only what you paid for.': 'Paga en cUSDt confidencial. Descifra solo lo que pagaste.',
   'Get test tokens': 'Consigue tokens de prueba', 'Subscribed': 'Suscrito', 'Not subscribed': 'Sin suscripción',

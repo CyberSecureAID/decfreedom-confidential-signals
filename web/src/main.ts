@@ -716,32 +716,18 @@ function statsCard(a: Analyst) {
   const nextSettle = open.length ? Math.min(...open.map((s) => s.expiresAt)) : undefined;
   const now = Math.floor(Date.now() / 1000);
   const upcoming = open.slice().sort((x, y) => x.expiresAt - y.expiresAt);
-  const row = (sg: Signal) => {
-    const pair = PAIR_NAMES[sg.pair] ?? '';
-    const cs = candlesFor(pair, sg.publishedAt, Math.min(now, sg.expiresAt), pokes[sg.id.toString()] ?? []);
-    const closes = cs.map((c) => c.c);
-    const first = closes[0], lastC = closes[closes.length - 1] ?? Number(sg.lastPrice) / 1e8;
-    const chg = first ? ((lastC - first) / first) * 100 : 0;
-    const good = sg.isLong ? chg >= 0 : chg <= 0;
-    let spark = '';
-    if (closes.length >= 2) {
-      const lo = Math.min(...closes), hi = Math.max(...closes), rng = hi - lo || 1;
-      const pts = closes.map((v, i) => `${((i / (closes.length - 1)) * 118 + 1).toFixed(1)},${(26 - ((v - lo) / rng) * 22 + 1).toFixed(1)}`).join(' ');
-      spark = `<svg class="spark ${good ? 'w' : 'l'}" viewBox="0 0 120 28" preserveAspectRatio="none"><polyline points="${pts}"/><circle cx="${pts.split(' ').pop()!.split(',')[0]}" cy="${pts.split(' ').pop()!.split(',')[1]}" r="2"/></svg>`;
-    } else spark = `<svg class="spark flat" viewBox="0 0 120 28" preserveAspectRatio="none"><line x1="1" y1="14" x2="119" y2="14"/></svg>`;
-    const prog = Math.min(100, Math.max(0, ((now - sg.publishedAt) / (sg.expiresAt - sg.publishedAt)) * 100));
-    return `<div class="wrow">
-      <div class="wpair">${coinLogo(pair)}<b>${esc(pair.split('/')[0])}</b><span class="${sg.isLong ? 'up' : 'down'}">${sg.isLong ? t('LONG') : t('SHORT')}</span></div>
-      ${spark}
-      <div class="wchg mono ${closes.length >= 2 ? (good ? 'up' : 'down') : 'muted'}">${closes.length >= 2 ? `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%` : '—'}</div>
-      <div class="wtime"><div class="wbar"><i style="width:${prog.toFixed(1)}%"></i></div><span class="mono">${left(sg.expiresAt)}</span></div>
-    </div>`;
-  };
-  const shown = upcoming.slice(0, 5);
+  const span = Math.max(3600, (upcoming[upcoming.length - 1]?.expiresAt ?? now + 3600) - now);
+  const clusters: { at: number; names: string[] }[] = [];
+  for (const sg of upcoming) { const nm = (PAIR_NAMES[sg.pair] ?? '').split('/')[0]; const c = clusters[clusters.length - 1]; if (c && Math.abs(sg.expiresAt - c.at) < span * 0.04) c.names.push(nm); else clusters.push({ at: sg.expiresAt, names: [nm] }); }
+  const dots = clusters.map((c, i) => { const x = 12 + ((c.at - now) / span) * 82; const label = c.names.length > 3 ? `${c.names.length} ${t('signals')}` : c.names.join(' · '); return `<div class="tl-dot ${i === 0 ? 'next' : ''}" style="left:${x.toFixed(1)}%" title="${when(c.at)}"><span>${esc(label)}</span><em>${left(c.at)}</em></div>`; }).join('');
   const ghost = `<div class="wait">
-    <div class="wait-head"><span class="eyebrow">${t('Live · waiting for the first settlement')}</span>${nextSettle ? `<b class="mono" data-countdown="${nextSettle}">${hms(nextSettle - now)}</b>` : ''}</div>
-    <div class="wboard">${shown.map(row).join('') || `<div class="empty small">${t('No open signals.')}</div>`}</div>
-    ${upcoming.length > shown.length ? `<div class="wmore muted">+${upcoming.length - shown.length} ${t('more open signals')}</div>` : ''}
+    <div class="wait-grid">
+      <div class="wait-tile"><b>${open.length}</b><span>${t('open signals')}</span></div>
+      <div class="wait-tile gold"><b class="mono" data-countdown="${nextSettle ?? ''}">${nextSettle ? hms(nextSettle - now) : '—'}</b><span>${t('next settlement')}</span></div>
+      <div class="wait-tile"><b>10 min</b><span>${t('keeper cadence')}</span></div>
+    </div>
+    <div class="tl"><div class="tl-line"></div><div class="tl-now">${t('now')}</div>${dots}</div>
+    <p class="wait-note">${t('At expiry each signal is sealed on ciphertexts and finalized only with the Zama KMS proof. Wins and losses will appear here as daily bars.')}</p>
   </div>`;
   const svg = groups.length ? scoreSVG(groups, a.address) : ghost;
   const tipG = S.dayTip ? groups.find((g) => g.key === S.dayTip) : undefined;
