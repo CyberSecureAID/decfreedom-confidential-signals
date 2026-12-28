@@ -105,6 +105,7 @@ const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const price = (p: bigint) => (Number(p) / 1e8).toLocaleString('en-US', { maximumFractionDigits: 4 });
 const when = (ts: number) => new Date(ts * 1000).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 const ago = (ts: number) => { const d = Math.max(0, Math.floor(Date.now() / 1000 - ts)); return d < 3600 ? `${Math.floor(d / 60)} ${t('min ago')}` : d < 86400 ? `${Math.floor(d / 3600)} ${t('h ago')}` : `${Math.floor(d / 86400)} ${t('d ago')}`; };
+const hms = (d: number) => { d = Math.max(0, d); const h = Math.floor(d / 3600), m = Math.floor((d % 3600) / 60), sec = d % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`; };
 const compact = () => matchMedia('(max-width: 480px)').matches;
 const left = (ts: number) => { const d = ts - Math.floor(Date.now() / 1000); if (d <= 0) return t('expired'); if (compact()) return d < 3600 ? `${Math.floor(d / 60)}m` : d < 86400 ? `${Math.floor(d / 3600)}h` : `${Math.floor(d / 86400)}d`; return d < 3600 ? `${Math.floor(d / 60)} ${t('min left')}` : d < 86400 ? `${Math.floor(d / 3600)} ${t('h left')}` : `${Math.floor(d / 86400)} ${t('d left')}`; };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -474,6 +475,14 @@ function cipherCard() {
   </div>`;
 }
 
+let cdTimer: number | undefined;
+function mountCountdown() {
+  if (cdTimer) { clearInterval(cdTimer); cdTimer = undefined; }
+  const els = [...document.querySelectorAll<HTMLElement>('[data-countdown]')].filter((e) => e.dataset.countdown);
+  if (!els.length) return;
+  cdTimer = window.setInterval(() => { const now = Math.floor(Date.now() / 1000); els.forEach((e) => { e.textContent = hms(Number(e.dataset.countdown) - now); }); }, 1000);
+}
+
 let cipherTimer: number | undefined;
 function mountCipher() {
   if (cipherTimer) { clearInterval(cipherTimer); cipherTimer = undefined; }
@@ -705,8 +714,21 @@ function statsCard(a: Analyst) {
   const avgH = mine.length ? Math.round(mine.reduce((n, s) => n + (s.expiresAt - s.publishedAt), 0) / mine.length / 3600) : 0;
   const last = mine.slice().reverse().find((s) => s.status === 2);
   const nextSettle = open.length ? Math.min(...open.map((s) => s.expiresAt)) : undefined;
-  const ghost = `<div class="score-ghost"><svg viewBox="0 0 520 156" class="score" aria-hidden="true"><line x1="8" x2="484" y1="92" y2="92" class="zero"/>${Array.from({ length: 12 }, (_, i) => { const up = i % 3 !== 1; const h = 14 + ((i * 37) % 40); return `<rect x="${22 + i * 38}" y="${up ? 92 - h : 93}" width="22" height="${h}" rx="2.5" class="g ${up ? 'w' : 'l'}" style="--k:${i}"/>`; }).join('')}</svg>
-    <div class="score-ghost-msg"><b>${nextSettle ? t('First verified outcome') + ': ' + left(nextSettle) : t('No settled signals yet.')}</b><span>${open.length ? `${open.length} ${t('open signals')} · ${t('each will be sealed at expiry and finalized with the Zama KMS proof')}` : t('Outcomes appear here once a signal is settled on-chain.')}</span></div></div>`;
+  const now = Math.floor(Date.now() / 1000);
+  const upcoming = open.slice().sort((x, y) => x.expiresAt - y.expiresAt);
+  const span = Math.max(3600, (upcoming[upcoming.length - 1]?.expiresAt ?? now + 3600) - now);
+  const clusters: { at: number; names: string[] }[] = [];
+  for (const sg of upcoming) { const nm = (PAIR_NAMES[sg.pair] ?? '').split('/')[0]; const c = clusters[clusters.length - 1]; if (c && Math.abs(sg.expiresAt - c.at) < span * 0.04) c.names.push(nm); else clusters.push({ at: sg.expiresAt, names: [nm] }); }
+  const dots = clusters.map((c, i) => { const x = 12 + ((c.at - now) / span) * 82; const label = c.names.length > 3 ? `${c.names.length} ${t('signals')}` : c.names.join(' · '); return `<div class="tl-dot ${i === 0 ? 'next' : ''}" style="left:${x.toFixed(1)}%" title="${when(c.at)}"><span>${esc(label)}</span><em>${left(c.at)}</em></div>`; }).join('');
+  const ghost = `<div class="wait">
+    <div class="wait-grid">
+      <div class="wait-tile"><b>${open.length}</b><span>${t('open signals')}</span></div>
+      <div class="wait-tile gold"><b class="mono" data-countdown="${nextSettle ?? ''}">${nextSettle ? hms(nextSettle - now) : '—'}</b><span>${t('next settlement')}</span></div>
+      <div class="wait-tile"><b>10 min</b><span>${t('keeper cadence')}</span></div>
+    </div>
+    <div class="tl"><div class="tl-line"></div><div class="tl-now">${t('now')}</div>${dots}</div>
+    <p class="wait-note">${t('At expiry each signal is sealed on ciphertexts and finalized only with the Zama KMS proof. Wins and losses will appear here as daily bars.')}</p>
+  </div>`;
   const svg = groups.length ? scoreSVG(groups, a.address) : ghost;
   const tipG = S.dayTip ? groups.find((g) => g.key === S.dayTip) : undefined;
   const tip = tipG ? `<div class="day-tip"><button class="xbtn sm" data-tip-close aria-label="Close">✕</button><b>${tipG.label}</b><span>${tipG.wins.length + tipG.losses.length} ${t('trades')} · <i class="up">${tipG.wins.length} ${t('wins')}</i> · <i class="down">${tipG.losses.length} ${t('losses')}</i> · ${t('net')} ${tipG.net >= 0 ? '+' : ''}${tipG.net}</span><small>${t('Score after this day')}: ${tipG.cum >= 0 ? '+' : ''}${tipG.cum}</small></div>` : '';
@@ -800,13 +822,27 @@ function analystView(m: Analyst | undefined) {
 function followerView() {
   const subbed = S.analysts.filter((a) => subActive(a.address));
   const followed = S.signals.filter((s) => subbed.some((a) => same(a.address, s.analyst)));
-  return `<section class="card howto">
-    <div><h3>${t('Follow an analyst')}</h3><p class="sub">${t('Three steps, all on testnet with test money.')}</p></div>
-    <ol class="steps">
-      <li><b>${t('Get test tokens.')}</b> ${t('cUSDt is an ERC-7984 confidential token: even balances are encrypted.')} <button class="btn ghost sm" data-act="faucet" ${S.busy || !S.account ? 'disabled' : ''}>${t('Faucet · 1,000 cUSDt')}</button></li>
-      <li><b>${t('Subscribe.')}</b> ${t('Two prompts: allow the contract to charge once, then pay. The amount moved is encrypted; the contract keeps an encrypted <i>paid</i> flag.')}</li>
-      <li><b>${t('Decrypt.')}</b> ${t('Open any signal of that analyst and press <b>Decrypt levels</b>. You sign one permit per session; the KMS re-encrypts the levels for your browser only.')}</li>
-    </ol></section>
+  const feat = subbed[0] ?? S.analysts[0];
+  const featActive = feat ? subActive(feat.address) : false;
+  const hero = feat ? `<section class="follow-hero">
+    <div class="fh-left">
+      ${photo(feat, 128)}
+      <div class="fh-name"><b>${esc(feat.name)}</b><span class="mono muted">${short(feat.address)}</span></div>
+      <div class="fh-meta"><span><b>${feat.published}</b>${t('published')}</span><span><b>${feat.wins + feat.losses}</b>${t('settled')}</span><span><b>${formatUnits(feat.fee, 6)}</b>cUSDt / 30 d</span></div>
+      <button class="btn ${featActive ? 'ghost' : 'solid'}" data-act="subscribe" data-a="${feat.address}" ${S.busy || !S.account ? 'disabled' : ''}>${featActive ? t('Renew') : t('Subscribe')} · ${formatUnits(feat.fee, 6)} cUSDt</button>
+      ${featActive ? `<span class="fh-state up">${t('Subscribed')} · ${left(subOf(feat.address)!.until)}</span>` : `<span class="fh-state muted">${t('Not subscribed')}</span>`}
+    </div>
+    <div class="fh-right">
+      <div class="eyebrow">${t('Follow an analyst')}</div>
+      <h3>${t('Pay in confidential cUSDt. Decrypt only what you paid for.')}</h3>
+      <ol class="flow">
+        <li><i>1</i><div><b>${t('Get test tokens')}</b><p>${t('cUSDt is an ERC-7984 confidential token: even balances are encrypted.')}</p><button class="btn ghost sm" data-act="faucet" ${S.busy || !S.account ? 'disabled' : ''}>${t('Faucet · 1,000 cUSDt')}</button></div></li>
+        <li><i>2</i><div><b>${t('Subscribe')}</b><p>${t('Two prompts: allow the contract to charge once, then pay. The amount moved is encrypted; the contract keeps an encrypted <i>paid</i> flag.')}</p></div></li>
+        <li><i>3</i><div><b>${t('Decrypt')}</b><p>${t('Open any signal of that analyst and press <b>Decrypt levels</b>. You sign one permit per session; the KMS re-encrypts the levels for your browser only.')}</p></div></li>
+      </ol>
+    </div>
+  </section>` : '';
+  return `${hero}
     <h3 class="h">${t('Analysts')}</h3>
     <section class="grid two">${S.analysts.map((a) => analystCard(a, 'follow') + statsCard(a)).join('') || `<div class="card empty">${t('No analysts yet.')}</div>`}</section>
     <h3 class="h">${subbed.length ? t('Signals from analysts you follow') : t('All signals')}</h3>
@@ -818,14 +854,14 @@ function keeperView() {
   const pending = S.signals.filter((s) => s.status !== 2);
   const isFeedOwner = same(S.feedOwner, S.account);
   return `<section class="grid two">
-    <div class="card"><h3>${t('How settlement works')}</h3>
-      <ol class="steps">
-        <li><b>${t('Poke.')}</b> ${t('Anyone pushes the latest Chainlink price into a signal. The contract updates the encrypted <i>filled / target / stop</i> flags over the price range since the previous poke.')}</li>
-        <li><b>${t('Seal.')}</b> ${t('After expiry (or earlier, by the analyst) the encrypted outcome is computed and marked publicly decryptable.')}</li>
-        <li><b>${t('Finalize.')}</b> ${t('The KMS decryption and its signatures are submitted; <code>FHE.checkSignatures</code> verifies them on-chain and the score updates.')}</li>
+    <div class="card panel"><div class="eyebrow">${t('Settlement')}</div><h3>${t('How settlement works')}</h3>
+      <ol class="flow">
+        <li><i>1</i><div><b>${t('Poke')}</b><p>${t('Anyone pushes the latest Chainlink price into a signal. The contract updates the encrypted <i>filled / target / stop</i> flags over the price range since the previous poke.')}</p></div></li>
+        <li><i>2</i><div><b>${t('Seal')}</b><p>${t('After expiry (or earlier, by the analyst) the encrypted outcome is computed and marked publicly decryptable.')}</p></div></li>
+        <li><i>3</i><div><b>${t('Finalize')}</b><p>${t('The KMS decryption and its signatures are submitted; <code>FHE.checkSignatures</code> verifies them on-chain and the score updates.')}</p></div></li>
       </ol>
       <p class="note">${t('A permissionless keeper (GitHub Actions, every 10 min) does this automatically. The buttons below let anyone do it by hand.')}</p></div>
-    <div class="card"><h3>${t('DEMO/USD feed')}</h3><p class="sub">${t('Owner-settable mock feed for live demos. BNB, BTC and ETH use real Chainlink aggregators on BSC testnet.')}</p>
+    <div class="card panel"><div class="eyebrow">${t('Demo')}</div><h3>${t('DEMO/USD feed')}</h3><p class="sub">${t('Owner-settable mock feed for live demos. BNB, BTC and ETH use real Chainlink aggregators on BSC testnet.')}</p>
       <div class="row"><div class="field"><label>${t('New price (USD)')}</label><input data-demo value="${esc(S.demoPrice)}" placeholder="104.50" inputmode="decimal"></div>
       <button class="btn" data-act="demoPrice" style="margin-top:18px" ${S.busy || !isFeedOwner ? 'disabled' : ''}>${t('Set price')}</button></div>
       <p class="note">${isFeedOwner ? t('You own the demo feed.') : t('Only the demo-feed owner can set it. Anyone can poke.')}</p></div>
@@ -841,7 +877,7 @@ function verifyView() {
   const done = S.signals.filter((s) => s.status === 2);
   const row = (label: string, addr: string, extra = '') => `<tr><td>${label}</td><td class="mono"><a href="${EXPLORER}/address/${addr}" target="_blank" rel="noopener">${addr}</a></td><td>${extra}</td></tr>`;
   return `<section class="grid two">
-    <div class="card"><h3>${t('Verify it yourself')}</h3><p class="sub">${t('Everything a reviewer needs to check this deployment without trusting us.')}</p>
+    <div class="card panel"><div class="eyebrow">${t('Contracts')}</div><h3>${t('Verify it yourself')}</h3><p class="sub">${t('Everything a reviewer needs to check this deployment without trusting us.')}</p>
       <table class="vt"><tbody>
         ${row('ConfidentialSignals', SIGNALS, `<a href="https://repo.sourcify.dev/97/${SIGNALS}" target="_blank" rel="noopener">Sourcify</a>`)}
         ${row(t('Payment token (ERC-7984)'), TOKEN, `<a href="https://repo.sourcify.dev/97/${TOKEN}" target="_blank" rel="noopener">Sourcify</a>`)}
@@ -850,12 +886,12 @@ function verifyView() {
       <h4 class="h">${t('Zama host contracts on BSC testnet')}</h4>
       <table class="vt"><tbody>${row('ACL', ZAMA.acl)}${row('FHEVM Executor', ZAMA.executor)}${row('KMS Verifier', ZAMA.kms)}${row('Input Verifier', ZAMA.inputVerifier)}</tbody></table>
     </div>
-    <div class="card"><h3>${t('How to audit an outcome')}</h3>
-      <ol class="steps">
-        <li>${t('Open the finalize transaction of a signal (list on the right). Its input holds the outcome handle, the KMS cleartext and the KMS signatures.')}</li>
-        <li>${t('The contract reverts unless <code>FHE.checkSignatures</code> accepts those signatures against the KMS Verifier above, so a mined finalize is a verified outcome.')}</li>
-        <li>${t('Compare the outcome handle in the transaction with <code>getSignal(id)</code>: they must match. Levels never appear in any transaction, log or storage slot in clear.')}</li>
-        <li>${t('Source code: Sourcify full match for every contract; tests and CI in the repository.')}</li>
+    <div class="card panel"><div class="eyebrow">${t('Audit')}</div><h3>${t('How to audit an outcome')}</h3>
+      <ol class="flow">
+        <li><i>1</i><div><p>${t('Open the finalize transaction of a signal (list on the right). Its input holds the outcome handle, the KMS cleartext and the KMS signatures.')}</p></div></li>
+        <li><i>2</i><div><p>${t('The contract reverts unless <code>FHE.checkSignatures</code> accepts those signatures against the KMS Verifier above, so a mined finalize is a verified outcome.')}</p></div></li>
+        <li><i>3</i><div><p>${t('Compare the outcome handle in the transaction with <code>getSignal(id)</code>: they must match. Levels never appear in any transaction, log or storage slot in clear.')}</p></div></li>
+        <li><i>4</i><div><p>${t('Source code: Sourcify full match for every contract; tests and CI in the repository.')}</p></div></li>
       </ol>
       <p class="note"><a href="https://github.com/CyberSecureAID/decfreedom-confidential-signals/blob/main/CONFIDENTIALITY.md" target="_blank" rel="noopener">CONFIDENTIALITY.md</a> · <a href="https://github.com/CyberSecureAID/decfreedom-confidential-signals/blob/main/SECURITY.md" target="_blank" rel="noopener">SECURITY.md</a></p>
     </div>
@@ -894,6 +930,7 @@ function bind() {
   if (S.loaded && !S.entered) { S.entered = true; enterOnce(); }
   mountCipher();
   bindScore();
+  mountCountdown();
   const help = document.querySelector<HTMLElement>('[data-help]');
   if (help) help.onclick = () => { S.welcome = true; render(); };
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => { S.openAnalyst = same(S.openAnalyst, b.dataset.open) ? undefined : (b.dataset.open as Address); render(); }));
