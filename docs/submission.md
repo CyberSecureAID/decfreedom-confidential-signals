@@ -24,6 +24,7 @@ What is delivered.
 - dApp (Vite + viem + @fhevm/sdk): encryption in the browser, EIP-712 decryption permits, candlestick charts, English/Spanish, guided tour, "Verify it yourself" tab.
 - Permissionless keeper (GitHub Actions, every 10 min) that pokes, seals and finalizes with the KMS proof.
 - Goldsky instant subgraph indexing every contract event, consumed by the dApp (RPC fallback).
+- Mainnet readiness proven: the same bytecode is deployed and verified on BNB Smart Chain mainnet (publishing paused), wired to the real Chainlink feeds.
 - 17 end-to-end tests on the FHEVM mock, CI on every push.
 - CONFIDENTIALITY.md (data classification, flows, ACL invariants, trust model, limits) and SECURITY.md (self-review with two findings fixed before launch, gas table, mainnet checklist).
 
@@ -33,6 +34,7 @@ Context. Confidential Signals is the confidential layer of DecFreedom (decfreedo
 - Live demo: https://cybersecureaid.github.io/decfreedom-confidential-signals/
 - Repository: https://github.com/CyberSecureAID/decfreedom-confidential-signals
 - Contract (BSC testnet): https://testnet.bscscan.com/address/0x2420bf707c22bfbe7f962c13c24fa70ab0ae36f1
+- Same contract on BSC mainnet, paused (readiness proof): https://bscscan.com/address/0xf27ddc3676421ddc776212a9b2182bd2c511a2d9#code
 - Confidentiality design: https://github.com/CyberSecureAID/decfreedom-confidential-signals/blob/main/CONFIDENTIALITY.md
 - Security review: https://github.com/CyberSecureAID/decfreedom-confidential-signals/blob/main/SECURITY.md
 - Demo video (3 min): [pending]

@@ -11,6 +11,7 @@ const ES: Record<string, string> = {
   'Connect wallet': 'Conectar wallet',
   'Install MetaMask': 'Instalar MetaMask',
   'Price': 'Precio',
+  'Mainnet dry run': 'Ensayo en mainnet', 'Same bytecode on BNB Smart Chain mainnet': 'Mismo bytecode en BNB Smart Chain mainnet', 'verified · publishing paused': 'verificado · publicación en pausa',
   'Event indexer': 'Indexador de eventos', 'in use': 'en uso', 'unreachable, RPC logs in use': 'no disponible, se usan los logs del RPC',
   'Use as entry': 'Usar como entrada',
   'signals': 'señales',

@@ -108,6 +108,7 @@ Zama host contracts on BSC testnet are resolved automatically by `ZamaMultiChain
 | Item | Status |
 |---|---|
 | Host-chain config | `ZamaMultiChainConfig` resolves Zama's ACL / Executor / KMS by `block.chainid`; BSC mainnet (56) is already in the table. No code change to go to mainnet. |
+| **Mainnet dry run (done)** | The same bytecode is **deployed on BNB Smart Chain mainnet** and verified: [`0xf27ddc3676421ddc776212a9b2182bd2c511a2d9`](https://bscscan.com/address/0xf27ddc3676421ddc776212a9b2182bd2c511a2d9#code), wired to the real Chainlink BNB/BTC/ETH feeds, **publishing paused**, ownership offered to the DecFreedom wallet. Total cost 0.00048 BNB. It is a readiness proof, not a launch: operating it requires a Zama mainnet relayer key and protocol fees in ZAMA, and the payment token there is a placeholder. Details in `deployments.bsc.json`. |
 | Price feeds | Chainlink aggregators per pair via `setFeed`; each signal snapshots its feed, so changing a feed later never affects open signals. |
 | Payment token | Any ERC-7984 token; on mainnet, a Zama confidential wrapper of USDT/USDC. |
 | Gas (measured on BSC testnet) | publish ≈ 963k · poke ≈ 480k · seal ≈ 675k · finalize ≈ 393k · subscribe ≈ 350k |
