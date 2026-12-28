@@ -627,3 +627,11 @@ footer.ft { margin-top: 46px; border-top: 1px solid var(--line); padding-top: 26
 .tm-lv b { font-family: var(--mono); font-weight: 600; margin-left: 4px; }
 .tm-lv.enc { justify-content: space-between; color: var(--ink3); font-size: 11.5px; }
 .tm-lv.enc span { max-width: 40ch; line-height: 1.4; }
+
+/* hover stability: the card lifts 4px on hover, so without this the pointer at the bottom edge leaves the box,
+   the card drops, the pointer is back inside, it lifts again... (the "flicker"). A pseudo-element keeps the
+   hit area constant while the card moves. */
+.fact::before, .step::before, .an::before, .sig::before, .wcard::before, .wait-tile::before, .an-grid span::before { content: ''; position: absolute; left: -6px; right: -6px; top: -6px; bottom: -12px; z-index: -1; }
+.cipher::before { content: none; }
+/* coin logos: show a lettered badge instantly, swap in the image when it arrives */
+.coin { background: #0b0e13 no-repeat center / cover; }

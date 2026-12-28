@@ -642,7 +642,8 @@ function chartBlock(s: Signal) {
 }
 function coinLogo(pair: string) {
   const u = COIN_LOGOS[pair.split('/')[0]];
-  return u ? `<img class="coin" src="${u}" alt="" width="22" height="22" loading="lazy">` : `<span class="coin demo">D</span>`;
+  const sym = pair.split('/')[0];
+  return u ? `<img class="coin" src="${u}" alt="" width="22" height="22" loading="eager" decoding="async" onerror="this.outerHTML='<span class=&quot;coin demo&quot;>${esc(sym.slice(0, 1))}</span>'">` : `<span class="coin demo">${esc(sym.slice(0, 1) || 'D')}</span>`;
 }
 function photo(a: { address: Address; name: string }, size = 40) {
   const src = PHOTOS[a.address.toLowerCase()];
