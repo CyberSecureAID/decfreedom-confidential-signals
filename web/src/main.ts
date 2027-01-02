@@ -558,7 +558,6 @@ function cipherCard() {
     <div class="cf-who muted">${an ? `${esc(an.name)} · ` : ''}${sig ? ago(sig.publishedAt) : ''}</div>
     <div class="cf-rows">${row('Entry', handles[0])}${row('Stop', handles[1])}${row('Target', handles[2])}</div>
     <div class="cf-foot"><div class="cf-bar"><i></i></div><span class="cf-msg">${matchMedia('(hover: none)').matches ? t('Tap to try to decrypt') : t('Hover to try to decrypt')}</span></div>
-    <img class="cf-seal" src="${BASE}approved-seal.webp" alt="" aria-hidden="true">
   </div>`;
 }
 
