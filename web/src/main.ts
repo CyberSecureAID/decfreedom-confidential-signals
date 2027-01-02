@@ -918,7 +918,13 @@ function signalsView() {
     ${list(rest, decryptBtn, S.q ? t('Nothing matches your search.') : t('No settled signals yet.'))}</section>`;
 }
 function trackView() {
-  return `<section class="grid two">${filteredAnalysts().map((a) => analystCard(a, 'track') + statsCard(a)).join('') || `<div class="card empty">${S.q ? t('Nothing matches your search.') : t('No analysts yet. Be the first: Publish tab.')}</div>`}</section>`;
+  const al = filteredAnalysts();
+  if (!al.length) return `<section class="grid"><div class="card empty">${S.q ? t('Nothing matches your search.') : t('No analysts yet. Be the first: Publish tab.')}</div></section>`;
+  // El track record COMPLETO de cada analista vive aqui (6 meses, mes a mes y cada operacion). Follow lleva la version simplificada.
+  return `<section class="track-list">${al.map((a) => {
+    const tk = DEC_TRACKS[a.name];
+    return `<div class="track-an"><div class="track-an-h">${photo(a, 52)}<div class="track-an-id"><b>${esc(a.name)}</b><span class="muted mono">${short(a.address)}</span></div>${tk ? `<span class="track-an-coin">${coinLogo(tk.coin + '/USD')}<b>${esc(tk.coin)}</b></span>` : ''}</div>${tk ? decTrackPanel(a.name, true) : `<div class="card empty">${t('No verified record yet for this analyst.')}</div>`}</div>`;
+  }).join('')}</section>`;
 }
 
 function analystView(m: Analyst | undefined) {
@@ -987,11 +993,20 @@ function downloadTrackCsv(name: string) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function decTrackPanel(name: string): string {
+function decMonthBars(tk: DecTrack): string {
+  const max = Math.max(...tk.months.map((m) => Math.abs(m.pnl)), 1);
+  return `<div class="dt-months"><div class="dt-months-h">${t('Month by month')}</div><div class="dt-mo-row">${tk.months.map((m) => {
+    const up = m.pnl >= 0; const h = Math.max(8, Math.round((Math.abs(m.pnl) / max) * 100));
+    const lbl = new Date(m.m + '-01T00:00:00Z').toLocaleDateString('en', { month: 'short', timeZone: 'UTC' });
+    const amt = (up ? '+' : '-') + '$' + (Math.abs(m.pnl) >= 1000 ? (Math.abs(m.pnl) / 1000).toFixed(1) + 'k' : Math.abs(m.pnl).toFixed(0));
+    return `<div class="dt-mo"><span class="dt-mo-amt ${up ? 'up' : 'down'}">${amt}</span><div class="dt-mo-track"><i class="${up ? 'up' : 'down'}" style="height:${h}%"></i></div><span class="dt-mo-lbl">${lbl}</span></div>`;
+  }).join('')}</div></div>`;
+}
+function decTrackPanel(name: string, full = false): string {
   const tk = DEC_TRACKS[name];
   if (!tk) return '';
-  return `<section class="dt-panel">
-    <header class="dt-ph"><div><b>${t('Verified track record')}</b><span class="muted mono"> · ${esc(tk.coin)} · ${esc(tk.iv)} · ${esc(tk.strat)} · ${t('6 months')}</span></div><div class="dt-ph-r"><button type="button" class="linkbtn dt-dl" data-dltrack="${esc(name)}" title="${t('Download the full 6-month record as CSV')}">${t('Download CSV')}</button><span class="dt-ret up">+${tk.ret6}%</span></div></header>
+  return `<section class="dt-panel${full ? ' dt-full' : ''}">
+    <header class="dt-ph"><div><b>${t('Verified track record')}</b><span class="muted mono"> · ${esc(tk.coin)} · ${esc(tk.iv)} · ${esc(tk.strat)} · ${t('6 months')}</span></div><div class="dt-ph-r">${full ? `<button type="button" class="linkbtn dt-dl" data-dltrack="${esc(name)}" title="${t('Download the full 6-month record as CSV')}">${t('Download CSV')}</button>` : ''}<span class="dt-ret up">+${tk.ret6}%</span></div></header>
     <div class="dt-body">
       <div class="dt-left">
         ${decEquity(tk)}
@@ -1002,12 +1017,13 @@ function decTrackPanel(name: string): string {
           <span><b>${tk.signals}</b><i>${t('signals')}</i></span>
         </div>
       </div>
-      <div class="dt-right">
+      ${full ? `<div class="dt-right">
         <div class="dt-th"><span>${t('Date')}</span><span>${t('Side')}</span><span>${t('Entry')}</span><span>${t('Exit')}</span><span>${t('Result')}</span><span>P&amp;L</span></div>
         <div class="dt-rows">${tk.trades.map(decTradeRow).join('')}</div>
-      </div>
+      </div>` : ''}
     </div>
-    <p class="dt-note">${t('Real backtest on public Binance candles, 45m, net of fees. The confidential on-chain record starts fresh; this is the analyst\'s verifiable history.')}</p>
+    ${full ? decMonthBars(tk) : ''}
+    <p class="dt-note">${full ? t('Real backtest on public Binance candles, 45m, net of fees. The confidential on-chain record starts fresh; this is the analyst\'s verifiable history.') : t('Simplified view. The full month-by-month record and every trade are in the Track record tab.')}</p>
   </section>`;
 }
 

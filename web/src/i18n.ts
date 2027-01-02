@@ -190,6 +190,8 @@ const ES: Record<string, string> = {
   'Verified track record': 'Historial verificado',
   '6 months': '6 meses',
   'Download CSV': 'Descargar CSV', 'Download the full 6-month record as CSV': 'Descarga el historial completo de 6 meses en CSV',
+  'Month by month': 'Mes a mes', 'No verified record yet for this analyst.': 'Aún no hay historial verificado de este analista.',
+  'Simplified view. The full month-by-month record and every trade are in the Track record tab.': 'Vista simplificada. El historial mes a mes y cada operación están en la pestaña Track record.',
   'Date': 'Fecha',
   'Side': 'Lado',
   'Exit': 'Salida',
