@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createPublicClient, createWalletClient, http, keccak256, toHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { bscTestnet } from 'viem/chains';
-const PAIRS = { 'BNB/USDT': 466, 'BTC/USDT': 49800, 'ETH/USDT': 2950, 'SOL/USDT': 140 }; // placeholders; keeper overwrites within 10 min
+const PAIRS = { 'BNB/USDT': 466, 'BTC/USDT': 49800, 'ETH/USDT': 2950, 'SOL/USDT': 140, 'DOT/USDT': 4, 'LINK/USDT': 7.5 }; // placeholders; keeper overwrites within 10 min. DOT/LINK: monedas de los analistas Atlas/Orion
 const dep = JSON.parse(readFileSync('deployments.bscTestnet.json', 'utf8'));
 const feedArt = JSON.parse(readFileSync('artifacts/contracts/mocks/MockPriceFeed.sol/MockPriceFeed.json', 'utf8'));
 const abi = JSON.parse(readFileSync('artifacts/contracts/ConfidentialSignals.sol/ConfidentialSignals.json', 'utf8')).abi;

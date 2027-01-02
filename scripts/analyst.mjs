@@ -16,7 +16,10 @@ const dep = JSON.parse(readFileSync('deployments.bscTestnet.json', 'utf8'));
 const abi = JSON.parse(readFileSync('artifacts/contracts/ConfidentialSignals.sol/ConfidentialSignals.json', 'utf8')).abi;
 const feedAbi = [{ type: 'function', name: 'latestRoundData', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint80' }, { type: 'int256' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'uint80' }] }];
 const NAME = process.env.ANALYST_NAME ?? 'Orion';
-const SYMS = { 'BNB/USD': 'BNBUSDT', 'BTC/USD': 'BTCUSDT', 'ETH/USD': 'ETHUSDT', 'SOL/USDT': 'SOLUSDT' };
+// ANALYST_PAIR fuerza UNA sola moneda para este analista (coherente con su track record):
+//   Atlas -> DOT/USDT, Orion -> LINK/USDT. Sin ANALYST_PAIR mantiene el comportamiento anterior.
+const ONLY = process.env.ANALYST_PAIR || '';
+const SYMS = { 'BNB/USD': 'BNBUSDT', 'BTC/USD': 'BTCUSDT', 'ETH/USD': 'ETHUSDT', 'SOL/USDT': 'SOLUSDT', 'DOT/USDT': 'DOTUSDT', 'LINK/USDT': 'LINKUSDT' };
 const HOURS = Number(process.env.SIGNAL_HOURS ?? 24);
 const log = (m) => console.log(new Date().toISOString().slice(11, 19), m);
 
@@ -51,10 +54,10 @@ const mine = ids.length ? (await pc.multicall({ contracts: ids.map((id) => ({ ..
 const lastPub = mine.reduce((m, s) => Math.max(m, Number(s[3])), 0);
 if (!process.env.FORCE && Date.now() / 1000 - lastPub < 10 * 3600) { log(`last signal ${Math.round((Date.now() / 1000 - lastPub) / 60)} min ago, nothing to do`); process.exit(0); }
 
+const needed = ONLY ? [ONLY] : Object.keys(SYMS);
 const stats = {};
-for (const [pair, sym] of Object.entries(SYMS)) stats[pair] = analyse(await klines(sym, '1h', 25));
-const others = ['BTC/USD', 'ETH/USD', 'SOL/USDT'].sort((a, b) => stats[b].strength - stats[a].strength);
-const picks = ['BNB/USD', others[0]];
+for (const pair of needed) stats[pair] = analyse(await klines(SYMS[pair], '1h', 25));
+const picks = ONLY ? [ONLY] : ['BNB/USD', ['BTC/USD', 'ETH/USD', 'SOL/USDT'].sort((a, b) => stats[b].strength - stats[a].strength)[0]];
 log('picks ' + picks.map((p) => `${p} ${stats[p].isLong ? 'LONG' : 'SHORT'} strength=${stats[p].strength.toFixed(2)} atr=${stats[p].atr.toFixed(4)}`).join(' | '));
 
 if (!hasFhevmRuntimeConfig()) setFhevmRuntimeConfig({});
