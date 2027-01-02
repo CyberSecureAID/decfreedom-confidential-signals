@@ -37,7 +37,7 @@ Context. Confidential Signals is the confidential layer of DecFreedom (decfreedo
 - Same contract pre-deployed on BSC mainnet, paused (readiness proof, awaiting Zama's mainnet activation): https://bscscan.com/address/0xf27ddc3676421ddc776212a9b2182bd2c511a2d9#code
 - Confidentiality design: https://github.com/CyberSecureAID/decfreedom-confidential-signals/blob/main/CONFIDENTIALITY.md
 - Security review: https://github.com/CyberSecureAID/decfreedom-confidential-signals/blob/main/SECURITY.md
-- Demo video (95 s): in the repo at `docs/demo.mp4` — host it on YouTube/Vimeo (unlisted is fine) and paste that link here for the submission.
+- Demo video (95 s): https://youtu.be/4MYJE0pYPtg (also in the repo at `docs/demo.mp4`)
 - X thread: [pending]
 
 **Tech stack**
