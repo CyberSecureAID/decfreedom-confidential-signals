@@ -30,12 +30,9 @@ test.describe('desktop', () => {
       await page.screenshot({ path: `e2e-out/desktop-${v}.png`, fullPage: true });
     }
     await page.click('.tabs [data-tab="track"]');
-    await expect(page.locator('.sbar').first()).toBeVisible();
-    await page.fill('[data-search]', 'btc'); await page.waitForTimeout(200); await expect(page.locator('.an').first()).toBeVisible(); await page.fill('[data-search]', '');
-    await page.locator('.sbar').first().click();
-    await expect(page.locator('.day-modal')).toBeVisible();
-    await page.screenshot({ path: 'e2e-out/desktop-day-modal.png' });
-    await page.click('[data-dm-close]');
+    await expect(page.locator('.dt-panel').first()).toBeVisible();
+    await page.fill('[data-search]', 'atlas'); await page.waitForTimeout(200); await expect(page.locator('.track-an').first()).toBeVisible(); await page.fill('[data-search]', '');
+    await page.screenshot({ path: 'e2e-out/desktop-track.png' });
     await page.click('[data-help]');
     await expect(page.locator('.wl')).toBeVisible();
     await page.click('[data-tutorial]');
@@ -56,8 +53,7 @@ test.describe('phone', () => {
       await page.screenshot({ path: `e2e-out/phone-${v}.png`, fullPage: true });
     }
     await page.click('.tabs [data-tab="track"]');
-    await page.locator('.sbar').nth(1).tap();
-    await expect(page.locator('.day-tip')).toBeVisible();
+    await expect(page.locator('.dt-panel').first()).toBeVisible();
     await page.click('[data-act="connect"]');
     await expect(page.locator('.wl-help')).toBeVisible();
     expect(errors, errors.join('\n')).toEqual([]);
