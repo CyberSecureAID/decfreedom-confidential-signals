@@ -1,3 +1,12 @@
+// Fuentes self-hosted (antes desde Google Fonts, que se rompia sin red en renders/videos)
+import '@fontsource/chakra-petch/600.css';
+import '@fontsource/chakra-petch/700.css';
+import '@fontsource/ibm-plex-mono/500.css';
+import '@fontsource/ibm-plex-mono/600.css';
+import '@fontsource/plus-jakarta-sans/400.css';
+import '@fontsource/plus-jakarta-sans/500.css';
+import '@fontsource/plus-jakarta-sans/600.css';
+import '@fontsource/plus-jakarta-sans/700.css';
 import './style.css';
 import { mountBackdrop } from './backdrop';
 import {
@@ -52,12 +61,14 @@ const RESULT = ['Pending', 'Win', 'Loss', 'Not filled', 'Invalid'] as const;
 const BASE = import.meta.env.BASE_URL;
 const PHOTOS: Record<string, string> = { '0x4b38ab60f87184bedcdeae098555e13674632b44': `${BASE}analysts/atlas.webp`, '0x0a5a3da48f17f371a9afcb2e38adca97b6da23c5': `${BASE}analysts/forge.webp` };
 const COIN_LOGOS: Record<string, string> = {
-  BNB: 'https://assets.coingecko.com/coins/images/825/small/bnb-icon2_2x.png',
-  BTC: 'https://assets.coingecko.com/coins/images/1/small/bitcoin.png',
-  ETH: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png',
-  SOL: 'https://assets.coingecko.com/coins/images/4128/small/solana.png',
-  DOT: 'https://assets.coingecko.com/coins/images/12171/small/polkadot.png',
-  LINK: 'https://assets.coingecko.com/coins/images/877/small/chainlink-new-logo.png',
+  // Logos locales (paquete cryptocurrency-icons). Antes colgaban de coingecko: se rompian sin red
+  // (en renders/videos) y dependian de un tercero. Ahora viajan con la app.
+  BNB: `${BASE}coins/bnb.svg`,
+  BTC: `${BASE}coins/btc.svg`,
+  ETH: `${BASE}coins/eth.svg`,
+  SOL: `${BASE}coins/sol.svg`,
+  DOT: `${BASE}coins/dot.svg`,
+  LINK: `${BASE}coins/link.svg`,
 };
 const sourceOf = (pair: string) => (pair === 'DEMO/USD' ? 'Demo feed' : pair.endsWith('/USDT') ? 'Spot mirror (keeper, 10 min)' : 'Chainlink');
 const HIDDEN_PAIRS = new Set(['BNB/USDT', 'BTC/USDT', 'ETH/USDT']); // mirrors kept on-chain, Chainlink pairs preferred in the UI
