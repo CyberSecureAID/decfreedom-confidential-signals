@@ -670,23 +670,25 @@ footer.ft { margin-top: 46px; border-top: 1px solid var(--line); padding-top: 26
 .mini .st-badge.stop rect { stroke: rgba(246,70,93,0.6); } .mini .st-badge.stop text { fill: #f6465d; }
 .mini .st-badge.target rect { stroke: rgba(46,189,133,0.6); } .mini .st-badge.target text { fill: #2ebd85; }
 
-/* ===== v7: flagship analysts' verified 6-month track record (Follow) ===== */
-.dt-sec { margin: 0 0 var(--s-4); }
-.dt-sec-head { margin-bottom: var(--s-3); }
-.dt-sec-head .h { margin: 0 0 var(--s-1); }
-.dt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
-.dt-card { border: 1px solid var(--hair); border-radius: var(--r-lg); background: var(--surf-card); padding: var(--s-3); display: grid; gap: var(--s-2); box-shadow: 0 1px 2px rgba(0,0,0,0.4), 0 10px 26px rgba(0,0,0,0.26); }
-.dt-head { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; }
-.dt-id b { font-family: var(--disp); font-size: 15px; } .dt-id span { font-size: 11px; display: block; }
-.dt-badge { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); border: 1px solid var(--gold-lo); background: var(--gold-bg); border-radius: var(--r-xs); padding: 4px 8px; white-space: nowrap; }
-.dt-eq { width: 100%; height: 64px; display: block; }
-.dt-eq .dt-area { fill: rgba(232,184,75,0.10); stroke: none; }
-.dt-eq .dt-line { fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.dt-range { font-size: 10.5px; letter-spacing: 0.04em; }
+/* ===== v7: verified track record panel per Follow analyst ===== */
+.dt-panel { margin: -6px 0 16px; border: 1px solid var(--hair); border-radius: var(--r-lg); background: var(--surf-card); padding: var(--s-3); display: grid; gap: var(--s-3); box-shadow: 0 1px 2px rgba(0,0,0,0.4), 0 10px 26px rgba(0,0,0,0.26); }
+.dt-ph { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.dt-ph b { font-family: var(--disp); font-size: 14px; } .dt-ph span { font-size: 11.5px; }
+.dt-ret { font-family: var(--disp); font-size: 20px; }
+.dt-body { display: grid; grid-template-columns: 280px 1fr; gap: var(--s-3); align-items: start; }
+.dt-left { display: grid; gap: var(--s-2); }
+.dt-eq { width: 100%; height: 58px; display: block; }
+.dt-eq .dt-area { fill: rgba(46,189,133,0.12); stroke: none; }
+.dt-eq .dt-line { fill: none; stroke: var(--up); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .dt-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-2); }
-.dt-stats span { display: grid; gap: 2px; padding: 10px; border-radius: var(--r-sm); border: 1px solid var(--hair); background: rgba(255,255,255,0.02); }
-.dt-stats b { font-family: var(--disp); font-size: 17px; line-height: 1; } .dt-stats b.up { color: var(--up); }
-.dt-stats i { font-style: normal; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink4); }
+.dt-stats span { display: grid; gap: 2px; padding: 8px; border-radius: var(--r-sm); border: 1px solid var(--hair); background: rgba(255,255,255,0.02); text-align: center; }
+.dt-stats b { font-family: var(--disp); font-size: 15px; line-height: 1; }
+.dt-stats i { font-style: normal; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink4); }
+.dt-right { border: 1px solid var(--hair); border-radius: var(--r-sm); overflow: hidden; }
+.dt-th, .dt-row { display: grid; grid-template-columns: 46px 50px 1fr 1fr 50px 62px; gap: 8px; padding: 6px 10px; font-size: 11.5px; align-items: center; }
+.dt-th { background: rgba(255,255,255,0.03); color: var(--ink4); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+.dt-rows { max-height: 216px; overflow-y: auto; scrollbar-width: thin; }
+.dt-row { border-top: 1px solid var(--line); }
+.dt-row span, .dt-th span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dt-note { margin: 0; font-size: 11.5px; color: var(--ink3); line-height: 1.5; }
-@media (max-width: 820px) { .dt-grid { grid-template-columns: 1fr; } }
-@media (max-width: 420px) { .dt-stats { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 820px) { .dt-body { grid-template-columns: 1fr; } .dt-th, .dt-row { grid-template-columns: 42px 46px 1fr 1fr 44px 56px; gap: 6px; } }
