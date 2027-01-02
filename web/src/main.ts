@@ -56,6 +56,8 @@ const COIN_LOGOS: Record<string, string> = {
   BTC: 'https://assets.coingecko.com/coins/images/1/small/bitcoin.png',
   ETH: 'https://assets.coingecko.com/coins/images/279/small/ethereum.png',
   SOL: 'https://assets.coingecko.com/coins/images/4128/small/solana.png',
+  DOT: 'https://assets.coingecko.com/coins/images/12171/small/polkadot.png',
+  LINK: 'https://assets.coingecko.com/coins/images/877/small/chainlink-new-logo.png',
 };
 const sourceOf = (pair: string) => (pair === 'DEMO/USD' ? 'Demo feed' : pair.endsWith('/USDT') ? 'Spot mirror (keeper, 10 min)' : 'Chainlink');
 const HIDDEN_PAIRS = new Set(['BNB/USDT', 'BTC/USDT', 'ETH/USDT']); // mirrors kept on-chain, Chainlink pairs preferred in the UI
@@ -250,30 +252,40 @@ async function refresh() {
 // Nothing is written on-chain and nothing is persisted. A badge marks it on screen.
 const PREVIEW = new URLSearchParams(location.search).get('preview') === '1';
 function applyPreview() {
-  const atlas = S.analysts[0]?.address ?? ('0x4B38AB60F87184beDCdEaE098555E13674632B44' as Address);
   const now = Math.floor(Date.now() / 1000);
-  const pairs = ['BNB/USD', 'BTC/USD', 'ETH/USD', 'SOL/USDT'] as const;
-  const plan: [number, boolean, number][] = [ // [days ago, long?, result]
-    [21, true, 1], [20, false, 1], [19, true, 2], [18, true, 1], [17, false, 1], [16, true, 3], [15, false, 2], [14, true, 1], [13, true, 1], [12, false, 1],
-    [11, true, 2], [10, false, 1], [9, true, 1], [8, true, 1], [7, false, 2], [6, true, 1], [5, false, 1], [4, true, 1], [3, true, 2], [2, false, 1],
-    [9, false, 1], [9, true, 2], [4, false, 1], [4, true, 1], [4, false, 2], [14, false, 1],
+  // Cada analista demo opera UNA sola moneda: la misma de su track record verificado.
+  // DOT/USD y LINK/USD no estan en CFG.pairs (son solo demo): se registran aqui para que
+  // nombre, logo y velas resuelvan igual que cualquier par on-chain.
+  const DEMO = [
+    { an: '0x4B38AB60F87184beDCdEaE098555E13674632B44' as Address, name: 'Atlas', pair: 'DOT/USD', px: 0.556 },
+    { an: '0x0a5a3da48F17F371A9afCb2E38adca97B6DA23c5' as Address, name: 'Orion', pair: 'LINK/USD', px: 7.52 },
   ];
-  const base: Record<string, number> = { 'BNB/USD': 467, 'BTC/USD': 49650, 'ETH/USD': 1588, 'SOL/USDT': 60.3 };
-  const sigs: Signal[] = plan.map(([d, isLong, result], i) => {
-    const pair = pairs[i % pairs.length];
-    const published = now - d * 86400 - (i * 3600) % 20000;
-    return { id: BigInt(100 + i), analyst: atlas, pair: keccak256(toHex(pair)), isLong, publishedAt: published, expiresAt: published + 36 * 3600, lastPrice: BigInt(Math.round(base[pair] * (1 + ((i % 5) - 2) * 0.004) * 1e8)), status: 2, result, outcomeHandle: ('0x' + 'ab'.repeat(32)) as Hex };
+  for (const { pair } of DEMO) PAIR_NAMES[keccak256(toHex(pair))] = pair;
+  // historial de liquidadas: [dias atras, long?, result 1=win 2=loss 3=no ejecutada]
+  const plan: [number, boolean, number][] = [
+    [21, true, 1], [20, false, 2], [19, true, 2], [18, true, 1], [17, false, 1], [16, true, 3], [15, false, 2], [14, true, 1], [13, true, 2], [12, false, 1],
+    [11, true, 2], [10, false, 1], [9, false, 2], [8, true, 1], [7, false, 2], [6, true, 1], [5, false, 2], [4, true, 1], [3, true, 2], [2, false, 1],
+  ];
+  const signals: Signal[] = [];
+  const analysts: Analyst[] = [];
+  let idc = 100;
+  DEMO.forEach(({ an, name, pair, px }, k) => {
+    const ph = keccak256(toHex(pair));
+    const settled: Signal[] = plan.map(([d, isLong, result], i) => {
+      const published = now - d * 86400 - ((i * 3600) % 20000);
+      const lp = px * (1 + (((i + k) % 5) - 2) * 0.006);
+      return { id: BigInt(idc++), analyst: an, pair: ph, isLong, publishedAt: published, expiresAt: published + 36 * 3600, lastPrice: BigInt(Math.round(lp * 1e8)), status: 2, result, outcomeHandle: ('0x' + 'ab'.repeat(32)) as Hex };
+    });
+    const openId = BigInt(201 + k);
+    const openSig: Signal = { id: openId, analyst: an, pair: ph, isLong: true, publishedAt: now - 2 * 3600, expiresAt: now + 46 * 3600, lastPrice: BigInt(Math.round(px * 1e8)), status: 0, result: 0, outcomeHandle: ('0x' + '00'.repeat(32)) as Hex };
+    S.clear[openId.toString()] = { entry: BigInt(Math.round(px * 0.995 * 1e8)), stop: BigInt(Math.round(px * 0.985 * 1e8)), target: BigInt(Math.round(px * 1.03 * 1e8)) };
+    signals.push(openSig, ...settled.reverse());
+    const wins = settled.filter((x) => x.result === 1).length, losses = settled.filter((x) => x.result === 2).length, nf = settled.filter((x) => x.result === 3).length;
+    analysts.push({ address: an, name, fee: 10_000_000n, active: true, published: settled.length + 1, wins, losses, notFilled: nf, invalid: 0 });
   });
-  const open: Signal[] = [
-    { id: 201n, analyst: atlas, pair: keccak256(toHex('BNB/USD')), isLong: true, publishedAt: now - 5 * 3600, expiresAt: now + 43 * 3600, lastPrice: BigInt(Math.round(467.08 * 1e8)), status: 0, result: 0, outcomeHandle: ('0x' + '00'.repeat(32)) as Hex },
-    { id: 202n, analyst: atlas, pair: keccak256(toHex('BTC/USD')), isLong: false, publishedAt: now - 3 * 3600, expiresAt: now + 45 * 3600, lastPrice: BigInt(Math.round(49617 * 1e8)), status: 0, result: 0, outcomeHandle: ('0x' + '00'.repeat(32)) as Hex },
-    { id: 203n, analyst: atlas, pair: keccak256(toHex('ETH/USD')), isLong: true, publishedAt: now - 2 * 3600, expiresAt: now + 46 * 3600, lastPrice: BigInt(Math.round(1584 * 1e8)), status: 0, result: 0, outcomeHandle: ('0x' + '00'.repeat(32)) as Hex },
-  ];
-  S.signals = [...open, ...sigs.slice().reverse()];
-  S.clear['201'] = { entry: BigInt(Math.round(465 * 1e8)), stop: BigInt(Math.round(452 * 1e8)), target: BigInt(Math.round(485 * 1e8)) };
-  const wins = sigs.filter((x) => x.result === 1).length, losses = sigs.filter((x) => x.result === 2).length, nf = sigs.filter((x) => x.result === 3).length;
-  S.analysts = [{ address: atlas, name: 'Atlas', fee: 10_000_000n, active: true, published: S.signals.length, wins, losses, notFilled: nf, invalid: 0 }];
-  if (S.account) S.subs[atlas.toLowerCase()] = { until: now + 20 * 86400, paid: true };
+  S.signals = signals;
+  S.analysts = analysts;
+  if (S.account) for (const { an } of DEMO) S.subs[an.toLowerCase()] = { until: now + 20 * 86400, paid: true };
 }
 
 async function loadPokes() {

@@ -7,8 +7,8 @@ import { t } from './i18n';
 export type Candle = { t: number; o: number; h: number; l: number; c: number };
 export type Levels = { entry: number; stop: number; target: number } | undefined;
 
-const SYMBOLS: Record<string, string> = { BNB: 'BNBUSDT', BTC: 'BTCUSDT', ETH: 'ETHUSDT', SOL: 'SOLUSDT' };
-const GECKO: Record<string, string> = { BNB: 'binancecoin', BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana' };
+const SYMBOLS: Record<string, string> = { BNB: 'BNBUSDT', BTC: 'BTCUSDT', ETH: 'ETHUSDT', SOL: 'SOLUSDT', DOT: 'DOTUSDT', LINK: 'LINKUSDT' };
+const GECKO: Record<string, string> = { BNB: 'binancecoin', BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana', DOT: 'polkadot', LINK: 'chainlink' };
 export type Source = 'market' | 'gecko' | 'pokes' | 'none';
 const sources = new Map<string, Source>();
 export const sourceOfChart = (pair: string) => sources.get(pair.split('/')[0]) ?? 'none';
