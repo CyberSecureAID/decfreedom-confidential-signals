@@ -675,15 +675,15 @@ footer.ft { margin-top: 46px; border-top: 1px solid var(--line); padding-top: 26
 .dt-ph { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .dt-ph b { font-family: var(--disp); font-size: 14px; } .dt-ph span { font-size: 11.5px; }
 .dt-ret { font-family: var(--disp); font-size: 20px; }
-.dt-body { display: grid; grid-template-columns: 280px 1fr; gap: var(--s-3); align-items: start; }
-.dt-left { display: grid; gap: var(--s-2); }
-.dt-eq { width: 100%; height: 58px; display: block; }
+.dt-body { display: grid; grid-template-columns: 300px 1fr; gap: var(--s-3); align-items: stretch; }
+.dt-left { display: flex; flex-direction: column; gap: var(--s-3); min-height: 0; }
+.dt-eq { width: 100%; flex: 1 1 auto; min-height: 96px; height: auto; display: block; }
 .dt-eq .dt-area { fill: rgba(46,189,133,0.12); stroke: none; }
 .dt-eq .dt-line { fill: none; stroke: var(--up); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.dt-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-2); }
-.dt-stats span { display: grid; gap: 2px; padding: 8px; border-radius: var(--r-sm); border: 1px solid var(--hair); background: rgba(255,255,255,0.02); text-align: center; }
-.dt-stats b { font-family: var(--disp); font-size: 15px; line-height: 1; }
-.dt-stats i { font-style: normal; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink4); }
+.dt-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-2); }
+.dt-stats span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 4px; min-height: 58px; border-radius: var(--r-sm); border: 1px solid var(--hair); background: rgba(255,255,255,0.02); text-align: center; }
+.dt-stats b { font-family: var(--disp); font-size: 16px; line-height: 1.05; }
+.dt-stats i { font-style: normal; font-size: 9px; line-height: 1.2; text-transform: uppercase; letter-spacing: 0.02em; color: var(--ink4); }
 .dt-right { border: 1px solid var(--hair); border-radius: var(--r-sm); overflow: hidden; }
 .dt-th, .dt-row { display: grid; grid-template-columns: 46px 50px 1fr 1fr 50px 62px; gap: 8px; padding: 6px 10px; font-size: 11.5px; align-items: center; }
 .dt-th { background: rgba(255,255,255,0.03); color: var(--ink4); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
