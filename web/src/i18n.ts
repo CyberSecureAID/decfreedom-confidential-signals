@@ -187,6 +187,13 @@ const ES: Record<string, string> = {
   'losing months': 'meses en pérdida',
   'max drawdown': 'bajón máximo',
   "Real backtest on public Binance candles, 45m, net of fees. The confidential on-chain record starts fresh; this is the analyst's verifiable history.": 'Backtest real sobre velas públicas de Binance, 45m, neto de comisiones. El historial confidencial en cadena empieza de cero; este es el historial verificable del analista.',
+  'Verified track record': 'Historial verificado',
+  '6 months': '6 meses',
+  'Date': 'Fecha',
+  'Side': 'Lado',
+  'Exit': 'Salida',
+  'Long': 'Largo',
+  'Short': 'Corto',
 };
 
 export const t = (s: string): string => (lang === 'es' ? (ES[s] ?? s) : s);
