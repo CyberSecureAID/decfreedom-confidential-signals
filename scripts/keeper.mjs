@@ -48,7 +48,7 @@ async function send(fn, args, label) {
 }
 
 // 1) Mirror Binance spot into the testnet market feeds (owned by the keeper). Mainnet uses Chainlink directly.
-const SYMBOLS = { 'BNB/USDT': 'BNBUSDT', 'BTC/USDT': 'BTCUSDT', 'ETH/USDT': 'ETHUSDT', 'SOL/USDT': 'SOLUSDT' };
+const SYMBOLS = { 'BNB/USDT': 'BNBUSDT', 'BTC/USDT': 'BTCUSDT', 'ETH/USDT': 'ETHUSDT', 'SOL/USDT': 'SOLUSDT', 'DOT/USDT': 'DOTUSDT', 'LINK/USDT': 'LINKUSDT' };
 const MARKET_ABI = [
   { type: 'function', name: 'setAnswer', stateMutability: 'nonpayable', inputs: [{ type: 'int256' }], outputs: [] },
   { type: 'function', name: 'latestRoundData', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint80' }, { type: 'int256' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'uint80' }] },
