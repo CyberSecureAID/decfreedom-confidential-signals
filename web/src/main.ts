@@ -987,8 +987,6 @@ function decTrackPanel(name: string): string {
 }
 
 function followerView() {
-  const subbed = S.analysts.filter((a) => subActive(a.address));
-  const followed = S.signals.filter((s) => subbed.some((a) => same(a.address, s.analyst)));
   const heroOf = (feat: Analyst) => {
     const featActive = subActive(feat.address);
     return `<section class="follow-hero">
@@ -1011,11 +1009,8 @@ function followerView() {
     </div>
   </section>${decTrackPanel(feat.name)}`;
   };
-  const hero = filteredAnalysts().map(heroOf).join('');
-  return `${hero}
-    <h2 class="h">${subbed.length ? t('Signals from analysts you follow') : t('All signals')}</h2>
-    <p class="sub">${t('Without a paid subscription the decryption returns zeros, never the levels.')}</p>
-    ${list((subbed.length ? followed : S.signals).filter(matchQ), decryptBtn, t('Nothing yet.'))}`;
+  // Follow muestra SOLO los analistas y su track record. Las senales viven en el tab Signals.
+  return filteredAnalysts().map(heroOf).join('');
 }
 
 function keeperView() {
