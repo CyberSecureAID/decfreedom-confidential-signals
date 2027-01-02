@@ -974,11 +974,24 @@ function decTradeRow(tr: DecTrade): string {
   const p = Math.abs(tr.pnl), pnl = (tr.pnl >= 0 ? '+' : '-') + '$' + (p >= 1000 ? (p / 1000).toFixed(1) + 'k' : p.toFixed(0));
   return `<div class="dt-row"><span class="mono muted">${date}</span><span class="${long ? 'up' : 'down'}">${long ? t('Long') : t('Short')}</span><span class="mono">${tr.e}</span><span class="mono">${tr.x}</span><span class="${win ? 'up' : 'down'}">${win ? t('Win') : t('Loss')}</span><span class="mono ${tr.pnl >= 0 ? 'up' : 'down'}">${pnl}</span></div>`;
 }
+function downloadTrackCsv(name: string) {
+  const tk = DEC_TRACKS[name];
+  if (!tk) return;
+  const head = ['date_utc', 'side', 'entry', 'exit', 'result', 'R', 'pnl_usd'];
+  const rows = tk.trades.map((tr) => [new Date(tr.t).toISOString().slice(0, 10), tr.side, tr.e, tr.x, tr.res, tr.R, tr.pnl.toFixed(2)].join(','));
+  const meta = `# ${tk.name} · ${tk.coin} · ${tk.iv} · ${tk.strat} · 6 months · return ${tk.ret6}% · hit ${tk.hit}% · max drawdown ${tk.dd}% · ${tk.signals} signals · real backtest on public Binance candles, net of fees`;
+  const csv = `${meta}\n${head.join(',')}\n${rows.join('\n')}\n`;
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = `track-record-${tk.name}-${tk.coin}-6m.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 function decTrackPanel(name: string): string {
   const tk = DEC_TRACKS[name];
   if (!tk) return '';
   return `<section class="dt-panel">
-    <header class="dt-ph"><div><b>${t('Verified track record')}</b><span class="muted mono"> · ${esc(tk.coin)} · ${esc(tk.iv)} · ${esc(tk.strat)} · ${t('6 months')}</span></div><span class="dt-ret up">+${tk.ret6}%</span></header>
+    <header class="dt-ph"><div><b>${t('Verified track record')}</b><span class="muted mono"> · ${esc(tk.coin)} · ${esc(tk.iv)} · ${esc(tk.strat)} · ${t('6 months')}</span></div><div class="dt-ph-r"><button type="button" class="linkbtn dt-dl" data-dltrack="${esc(name)}" title="${t('Download the full 6-month record as CSV')}">${t('Download CSV')}</button><span class="dt-ret up">+${tk.ret6}%</span></div></header>
     <div class="dt-body">
       <div class="dt-left">
         ${decEquity(tk)}
@@ -1114,6 +1127,7 @@ function bind() {
   const help = document.querySelector<HTMLElement>('[data-help]');
   if (help) help.onclick = () => { S.welcome = true; render(); };
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((b) => (b.onclick = () => { S.openAnalyst = same(S.openAnalyst, b.dataset.open) ? undefined : (b.dataset.open as Address); render(); }));
+  document.querySelectorAll<HTMLElement>('[data-dltrack]').forEach((b) => (b.onclick = () => downloadTrackCsv(b.dataset.dltrack!)));
   const sb = document.querySelector<HTMLInputElement>('[data-search]');
   if (sb) { sb.oninput = () => { S.q = sb.value; const pos = sb.selectionStart; render(); const nb = document.querySelector<HTMLInputElement>('[data-search]'); if (nb) { nb.focus(); nb.setSelectionRange(pos, pos); } }; }
   const sc = document.querySelector<HTMLElement>('[data-search-clear]'); if (sc) sc.onclick = () => { S.q = ''; render(); };
