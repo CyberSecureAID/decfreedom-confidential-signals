@@ -30,6 +30,7 @@ import { fetchIndexed, GOLDSKY_URL } from './indexer';
 import { tradeState } from './chart';
 import { t, lang, setLang } from './i18n';
 import { chartSVG, candlesFor, bindCharts, onChartData, hasMarket, fmtP, sourceOfChart } from './chart';
+import { DEC_TRACKS, type DecTrack } from './track-dec';
 import { startTour, endTour, tourActive } from './tour';
 
 mountBackdrop();
@@ -943,6 +944,41 @@ function analystView(m: Analyst | undefined) {
     ${list(mine, (s) => `${decryptBtn(s)}${s.status === 0 ? `<button class="btn ghost sm" data-act="seal" data-id="${s.id}" ${S.busy ? 'disabled' : ''}>${t('Close now')}</button>` : ''}`, S.account ? t('You have not published yet.') : t('Connect your wallet to see your signals.'))}</section>`;
 }
 
+// ---- flagship analysts: DecFreedom's two best S-Trend 2.0 track records, shown as a credential in Follow ----
+function decEquity(tk: DecTrack): string {
+  const pts = [tk.cap0, ...tk.months.map((m) => m.eq)];
+  const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1;
+  const W = 280, H = 64, pad = 4;
+  const x = (i: number) => pad + (i / (pts.length - 1)) * (W - 2 * pad);
+  const y = (v: number) => H - pad - ((v - lo) / span) * (H - 2 * pad);
+  const line = pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const area = `${line} L${x(pts.length - 1).toFixed(1)},${H} L${x(0).toFixed(1)},${H} Z`;
+  return `<svg class="dt-eq" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="dt-area" d="${area}"/><path class="dt-line" d="${line}"/></svg>`;
+}
+function decCard(tk: DecTrack): string {
+  return `<article class="dt-card">
+    <header class="dt-head"><span class="av">${esc(tk.name[0])}</span>
+      <div class="dt-id"><b>${esc(tk.name)}</b><span class="muted mono">${esc(tk.coin)} · ${esc(tk.iv)} · ${esc(tk.strat)}</span></div>
+      <span class="dt-badge">${t('Verified · 6 months')}</span></header>
+    ${decEquity(tk)}
+    <div class="dt-range mono muted">${esc(tk.months[0].m)} → ${esc(tk.months[tk.months.length - 1].m)}</div>
+    <div class="dt-stats">
+      <span><b class="up">+${tk.ret6}%</b><i>${t('6-month return')}</i></span>
+      <span><b>${tk.negs6}</b><i>${t('losing months')}</i></span>
+      <span><b>${tk.hit}%</b><i>${t('hit rate')}</i></span>
+      <span><b>${tk.dd}%</b><i>${t('max drawdown')}</i></span>
+    </div>
+    <p class="dt-note">${t('Real backtest on public Binance candles, 45m, net of fees. The confidential on-chain record starts fresh; this is the analyst\'s verifiable history.')}</p>
+  </article>`;
+}
+function decTrackSection(): string {
+  return `<section class="dt-sec">
+    <div class="dt-sec-head"><h2 class="h">${t('Flagship analysts · verified track record')}</h2>
+      <p class="sub">${t('The two DecFreedom analysts with the fewest losing months, running S-Trend 2.0. Six months of real, measurable results before a single confidential signal.')}</p></div>
+    <div class="dt-grid">${DEC_TRACKS.map(decCard).join('')}</div>
+  </section>`;
+}
+
 function followerView() {
   const subbed = S.analysts.filter((a) => subActive(a.address));
   const followed = S.signals.filter((s) => subbed.some((a) => same(a.address, s.analyst)));
@@ -969,7 +1005,7 @@ function followerView() {
   </section>`;
   };
   const hero = filteredAnalysts().map(heroOf).join('');
-  return `${hero}
+  return `${decTrackSection()}${hero}
     <h2 class="h">${subbed.length ? t('Signals from analysts you follow') : t('All signals')}</h2>
     <p class="sub">${t('Without a paid subscription the decryption returns zeros, never the levels.')}</p>
     ${list((subbed.length ? followed : S.signals).filter(matchQ), decryptBtn, t('Nothing yet.'))}`;

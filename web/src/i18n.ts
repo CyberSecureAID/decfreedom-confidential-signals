@@ -180,6 +180,13 @@ const ES: Record<string, string> = {
   'Source code & docs': 'Código fuente y documentación', 'Confidentiality design': 'Diseño de confidencialidad', 'DecFreedom platform': 'Plataforma DecFreedom', 'Live Signals on DecFreedom': 'Signals en vivo en DecFreedom',
   'Confidential Signals is the confidential layer of DecFreedom, a non-custodial crypto platform on BNB Smart Chain. Built for the BNB Privacy Hackathon, Zama track.': 'Confidential Signals es la capa confidencial de DecFreedom, plataforma cripto no custodial en BNB Smart Chain. Construida para el BNB Privacy Hackathon, track de Zama.',
   'Testnet only. Test tokens have no value.': 'Solo testnet. Los tokens de prueba no tienen valor.',
+  'Flagship analysts · verified track record': 'Analistas estrella · track record verificado',
+  'The two DecFreedom analysts with the fewest losing months, running S-Trend 2.0. Six months of real, measurable results before a single confidential signal.': 'Los dos analistas de DecFreedom con menos meses en pérdida, con S-Trend 2.0. Seis meses de resultados reales y medibles antes de una sola señal confidencial.',
+  'Verified · 6 months': 'Verificado · 6 meses',
+  '6-month return': 'Retorno 6 meses',
+  'losing months': 'meses en pérdida',
+  'max drawdown': 'bajón máximo',
+  "Real backtest on public Binance candles, 45m, net of fees. The confidential on-chain record starts fresh; this is the analyst's verifiable history.": 'Backtest real sobre velas públicas de Binance, 45m, neto de comisiones. El historial confidencial en cadena empieza de cero; este es el historial verificable del analista.',
 };
 
 export const t = (s: string): string => (lang === 'es' ? (ES[s] ?? s) : s);
