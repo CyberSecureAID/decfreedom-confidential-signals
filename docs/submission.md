@@ -25,7 +25,7 @@ What is delivered.
 - Permissionless keeper (GitHub Actions, every 10 min) that pokes, seals and finalizes with the KMS proof.
 - Goldsky instant subgraph indexing every contract event, consumed by the dApp (RPC fallback).
 - Mainnet readiness: the same bytecode is pre-deployed and verified on BNB Smart Chain mainnet (publishing paused, wired to the real Chainlink feeds), ahead of Zama's announced Q1 2027 BNB mainnet; only `unpause` separates testnet from mainnet.
-- 17 end-to-end tests on the FHEVM mock, CI on every push.
+- 20 end-to-end tests on the FHEVM mock, CI on every push.
 - CONFIDENTIALITY.md (data classification, flows, ACL invariants, trust model, limits) and SECURITY.md (self-review with two findings fixed before launch, gas table, mainnet checklist).
 
 Context. Confidential Signals is the confidential layer of DecFreedom (decfreedom.com), a non-custodial crypto platform live on BNB Smart Chain whose Signals and Track Record features exist in production today. This hackathon build is their FHE version and the path to shipping them confidentially.

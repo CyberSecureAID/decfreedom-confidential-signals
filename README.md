@@ -82,7 +82,7 @@ finalize       0x927a17a2d97be461502b4fa4f6aa6e9c4413283b8c5d94171b73d9de85a8973
 contracts/ConfidentialSignals.sol      main contract (Zama FHEVM, ERC-7984 payments, Chainlink-style feeds)
 contracts/mocks/ConfidentialUSDTest.sol ERC-7984 test token with faucet (testnet only)
 contracts/mocks/MockPriceFeed.sol       owner-settable feed used for the DEMO/USD pair and tests
-test/ConfidentialSignals.ts            17 end-to-end tests on the FHEVM mock (fill, win, loss, invalid, ACL, proofs, oracle snapshot, renewals)
+test/ConfidentialSignals.ts            20 end-to-end tests on the FHEVM mock (fill, win, loss, invalid, ACL, proofs, oracle snapshot, renewals)
 scripts/keeper.mjs                      permissionless keeper (GitHub Actions, every 10 min): feeds, pokes, seals, finalizes
 CONFIDENTIALITY.md                      what stays encrypted, who can decrypt, trust model, limits
 SECURITY.md                             self-review: findings, fixes, gas, mainnet checklist
