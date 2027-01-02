@@ -7,11 +7,11 @@
 
 > **Live demo:** https://cybersecureaid.github.io/decfreedom-confidential-signals/ · **Docs:** [CONFIDENTIALITY.md](CONFIDENTIALITY.md) · [SECURITY.md](SECURITY.md)
 >
-> Status: deployed on BSC testnet and exercised end to end with the real Zama relayer and KMS (encrypt → publish → user-decrypt → poke → seal → KMS public decryption → on-chain proof verification). 20/20 tests, Slither clean, CI on every push, permissionless keeper running every 10 minutes. Demo video below (`docs/demo.mp4`); X thread pending. Built by [DecFreedom](https://decfreedom.com) with AI assistance (Claude); product direction, review and operation by the DecFreedom team.
+> Status: deployed on BSC testnet and exercised end to end with the real Zama relayer and KMS (encrypt → publish → user-decrypt → poke → seal → KMS public decryption → on-chain proof verification). 20/20 tests, Slither clean, CI on every push, permissionless keeper running every 10 minutes. Demo video on [YouTube](https://youtu.be/4MYJE0pYPtg) and below; X thread pending. Built by [DecFreedom](https://decfreedom.com) with AI assistance (Claude); product direction, review and operation by the DecFreedom team.
 
 <video src="https://github.com/CyberSecureAID/decfreedom-confidential-signals/raw/main/docs/demo.mp4" controls muted playsinline width="100%"></video>
 
-▶ **Full demo (95 s):** [docs/demo.mp4](docs/demo.mp4) · **Live app:** https://cybersecureaid.github.io/decfreedom-confidential-signals/
+▶ **Watch the demo (95 s):** [YouTube](https://youtu.be/4MYJE0pYPtg) · [docs/demo.mp4](docs/demo.mp4) · **Live app:** https://cybersecureaid.github.io/decfreedom-confidential-signals/
 
 ![Confidential Signals: encrypted levels, denied decryption, daily score with real settlements, verified outcomes](docs/demo.gif)
 
